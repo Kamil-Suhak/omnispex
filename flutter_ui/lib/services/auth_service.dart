@@ -141,6 +141,24 @@ class AuthService {
     return true;
   }
 
+  static Future<DeviceCredentials> generateNewKey({
+    String endpoint = defaultEndpoint,
+  }) async {
+    final freshKey = 'omnispex_${_generateSecureHex(32)}';
+    final creds = DeviceCredentials(
+      accessKey: freshKey,
+      createdAtIso: DateTime.now().toUtc().toIso8601String(),
+    );
+    await writeCredentialsRaw(jsonEncode(creds.toJson()));
+    _cachedCredentials = creds;
+
+    try {
+      await verifyKeyWithCloud(creds, endpoint: endpoint);
+    } catch (_) {}
+
+    return creds;
+  }
+
   static Map<String, String> getAuthHeaders(DeviceCredentials credentials) {
     return {
       'Content-Type': 'application/json',

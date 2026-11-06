@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/bsdata_models.dart';
 import '../models/omnispex_models.dart';
 import '../providers/app_state_provider.dart';
-import '../screens/in_battle_screen.dart';
 import '../services/bsdata_service.dart';
 import '../services/faction_registry.dart';
 import '../theme/omnispex_colors.dart';
@@ -363,7 +362,7 @@ class _UnitActionsMenu extends ConsumerWidget {
         PopupMenuItem(value: _UnitAction.attacker, child: Text("Load as attacker")),
         PopupMenuItem(value: _UnitAction.defender, child: Text("Load as defender")),
         PopupMenuItem(value: _UnitAction.addToList, child: Text("Add to army list")),
-        PopupMenuItem(value: _UnitAction.wishlist, child: Text("Add to wishlist")),
+        PopupMenuItem(value: _UnitAction.wishlist, child: Text("Add to collection")),
       ],
     );
   }
@@ -373,19 +372,15 @@ class _UnitActionsMenu extends ConsumerWidget {
     switch (action) {
       case _UnitAction.attacker:
         ref.read(loadedAttackerNameProvider.notifier).state = unit.name;
-        if (unit.weapons.isNotEmpty) {
-          ref.read(customWeaponProfileProvider.notifier).state = unit.weapons.first;
-          ref.read(isCustomWeaponModeProvider.notifier).state = true;
-        }
+        ref.read(activeMatchStateProvider.notifier).updateNames(attacker: unit.name);
         ref.read(currentNavIndexProvider.notifier).state = 0;
-        message = "Loaded '${unit.name}' as attacker";
+        message = "Loaded '${unit.name}' as attacker in Tabletop Console";
         break;
       case _UnitAction.defender:
         ref.read(loadedDefenderNameProvider.notifier).state = unit.name;
-        ref.read(customTargetProfileProvider.notifier).state = unit.unitProfile;
-        ref.read(isCustomTargetModeProvider.notifier).state = true;
+        ref.read(activeMatchStateProvider.notifier).updateNames(defender: unit.name);
         ref.read(currentNavIndexProvider.notifier).state = 0;
-        message = "Loaded '${unit.name}' as defender";
+        message = "Loaded '${unit.name}' as defender in Tabletop Console";
         break;
       case _UnitAction.addToList:
         final list = ref.read(personalStoreProvider.notifier).addUnitToArmyList(unit: unit);

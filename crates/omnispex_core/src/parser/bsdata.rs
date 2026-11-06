@@ -254,7 +254,10 @@ impl BsDataParser {
                 detachments.push(DetachmentData {
                     id: format!("det-{}-default", slug),
                     name: "Index / Codex Detachment".to_string(),
-                    dp_cost: 3,
+                    dp_cost: 0,
+                    is_legends: false,
+                    is_crucible: false,
+                    is_unverified_cost: true,
                     force_dispositions: Vec::new(),
                     unique_tag: None,
                     rules: Vec::new(),
@@ -484,11 +487,23 @@ impl BsDataParser {
                                     existing.rules = det_rules;
                                 }
                             } else {
-                                let dp_cost = Self::infer_detachment_dp(&dname, detachments.is_empty());
+                                let is_legends = dname.contains("[Legends]")
+                                    || comment.to_lowercase().contains("legends");
+                                let is_crucible = dname.contains("[Crucible]")
+                                    || comment.to_lowercase().contains("crucible");
+                                let clean_dname = dname
+                                    .replace("[Legends]", "")
+                                    .replace("[Crucible]", "")
+                                    .trim()
+                                    .to_string();
+
                                 detachments.push(DetachmentData {
                                     id: did,
-                                    name: dname,
-                                    dp_cost,
+                                    name: clean_dname,
+                                    dp_cost: 0,
+                                    is_legends,
+                                    is_crucible,
+                                    is_unverified_cost: true,
                                     force_dispositions: Vec::new(),
                                     unique_tag: None,
                                     rules: det_rules,
@@ -591,75 +606,6 @@ impl BsDataParser {
         }
     }
 
-    fn infer_detachment_dp(name: &str, is_first: bool) -> u32 {
-        let norm = name.trim().to_lowercase();
-        // Flagship / primary 3 DP detachments
-        if norm == "war horde"
-            || norm == "gladius task force"
-            || norm == "invasion fleet"
-            || norm == "kauyon"
-            || norm == "combined arms"
-            || norm == "warhost"
-            || norm == "blade of ultramar"
-            || norm.contains("index / codex detachment")
-        {
-            return 3;
-        }
-
-        // Ork detachments
-        if norm == "taktikal brigade"
-            || norm == "blitz brigade"
-            || norm == "runt swarm"
-            || norm == "shoota boyz"
-            || norm == "wreckas"
-            || norm == "madcap meks"
-            || norm == "flyboyz"
-        {
-            return 1;
-        }
-        if norm == "da big hunt"
-            || norm == "dread mob"
-            || norm == "green tide"
-            || norm == "bully boyz"
-            || norm == "kult of speed"
-            || norm == "ramship raiders"
-            || norm == "kaptin killers"
-            || norm == "brute bosses"
-            || norm == "wurrband"
-        {
-            return 2;
-        }
-
-        // Space Marines detachments
-        if norm == "ironstorm spearhead"
-            || norm == "stormlance task force"
-            || norm == "forgefather's seekers"
-            || norm == "shadowmark talon"
-            || norm == "spearpoint task force"
-            || norm == "ceramite sentinels"
-            || norm == "medusa's wrath"
-        {
-            return 2;
-        }
-        if norm.contains("brethren")
-            || norm.contains("force") && (norm.contains("shock") || norm.contains("shadow") || norm.contains("firestorm") || norm.contains("attack"))
-            || norm.contains("support")
-        {
-            return 1;
-        }
-
-        // Generic heuristics
-        if norm.contains("brigade") || norm.contains("patrol") || norm.contains("runt") {
-            return 1;
-        }
-
-        if is_first {
-            3
-        } else {
-            2
-        }
-    }
-
     fn parse_enhancement_entry(
         entry: &serde_json::Value,
         is_upgrade_group: bool,
@@ -730,23 +676,59 @@ impl BsDataParser {
             return None;
         }
 
-        let is_legends = raw_name.contains("[Legends]");
-        let name = raw_name.replace("[Legends]", "").trim().to_string();
+        let is_legends_name = raw_name.contains("[Legends]");
+        let is_crucible_name = raw_name.contains("[Crucible]");
+        let name = raw_name
+            .replace("[Legends]", "")
+            .replace("[Crucible]", "")
+            .trim()
+            .to_string();
         let id = entry
             .get("id")
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
 
-        let profiles = entry.get("profiles").and_then(|v| v.as_array());
-        let unit_profile_json = profiles.and_then(|arr| {
-            arr.iter()
-                .find(|p| p.get("typeName").and_then(|v| v.as_str()) == Some("Unit"))
-        });
+        let mut all_unit_profiles = Vec::new();
+        let mut visited_unit = HashSet::new();
+        Self::find_unit_profiles_with_index(
+            entry,
+            index,
+            &mut all_unit_profiles,
+            &mut visited_unit,
+            0,
+        );
+        if all_unit_profiles.is_empty() {
+            if let Some(link) = entry_link {
+                Self::find_unit_profiles_with_index(
+                    link,
+                    index,
+                    &mut all_unit_profiles,
+                    &mut visited_unit,
+                    0,
+                );
+            }
+        }
 
-        let unit_profile_json =
-            unit_profile_json.or_else(|| Self::find_first_profile_by_type(entry, "Unit"))?;
+        if all_unit_profiles.is_empty() {
+            return None;
+        }
 
+        // Prioritize baseline squad model matching unit name if present
+        if let Some(pos) = all_unit_profiles.iter().position(|p| {
+            p.get("name")
+                .and_then(|v| v.as_str())
+                .map(|pn| {
+                    pn.eq_ignore_ascii_case(&name)
+                        || name.to_lowercase().contains(&pn.to_lowercase())
+                })
+                .unwrap_or(false)
+        }) {
+            let p = all_unit_profiles.remove(pos);
+            all_unit_profiles.insert(0, p);
+        }
+
+        let unit_profile_json = all_unit_profiles[0];
         let char_map = Self::extract_characteristics(unit_profile_json);
 
         let movement = char_map
@@ -814,6 +796,15 @@ impl BsDataParser {
             return None;
         }
 
+        let is_legends = is_legends_name
+            || categories
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case("Legends"));
+        let is_crucible = is_crucible_name
+            || categories
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case("Crucible"));
+
         let mut keywords: Vec<Keyword> = categories
             .iter()
             .map(|s| Keyword::from(s.as_str()))
@@ -875,9 +866,6 @@ impl BsDataParser {
             .and_then(|t| t.costs.first())
             .map(|c| c.models.max(1) as usize)
             .unwrap_or(1);
-
-        let mut all_unit_profiles = Vec::new();
-        Self::collect_profiles_by_type(entry, "Unit", &mut all_unit_profiles);
 
         let mut model_groups = Vec::new();
         if all_unit_profiles.len() > 1 && default_model_count > 1 {
@@ -958,6 +946,7 @@ impl BsDataParser {
             faction_name: faction_name.to_string(),
             group_title: None,
             is_legends,
+            is_crucible,
             points_cost,
             profile: unit_profile,
             weapons,
@@ -1175,21 +1164,96 @@ impl BsDataParser {
         map
     }
 
-    fn collect_profiles_by_type<'a>(
+    fn find_unit_profiles_with_index<'a>(
         val: &'a serde_json::Value,
-        type_name: &str,
+        index: &'a BsDataLookupIndex,
         out: &mut Vec<&'a serde_json::Value>,
+        visited: &mut HashSet<String>,
+        depth: usize,
     ) {
+        if depth > 16 {
+            return;
+        }
         if let Some(obj) = val.as_object() {
-            if obj.get("typeName").and_then(|v| v.as_str()) == Some(type_name) {
-                out.push(val);
+            if obj.get("typeName").and_then(|v| v.as_str()) == Some("Unit") {
+                if let Some(id) = obj.get("id").and_then(|v| v.as_str()) {
+                    if visited.insert(format!("unit_prof:{}", id)) {
+                        out.push(val);
+                    }
+                } else {
+                    out.push(val);
+                }
             }
-            for v in obj.values() {
-                Self::collect_profiles_by_type(v, type_name, out);
+            if let Some(profiles) = obj.get("profiles").and_then(|v| v.as_array()) {
+                for p in profiles {
+                    if p.get("typeName").and_then(|v| v.as_str()) == Some("Unit") {
+                        if let Some(id) = p.get("id").and_then(|v| v.as_str()) {
+                            if visited.insert(format!("unit_prof:{}", id)) {
+                                out.push(p);
+                            }
+                        } else {
+                            out.push(p);
+                        }
+                    }
+                }
+            }
+            if let Some(info_links) = obj.get("infoLinks").and_then(|v| v.as_array()) {
+                for il in info_links {
+                    if let Some(tid) = il.get("targetId").and_then(|v| v.as_str()) {
+                        if visited.insert(format!("il_unit:{}", tid)) {
+                            if let Some(target_prof) = index.profiles_by_id.get(tid) {
+                                if target_prof.get("typeName").and_then(|v| v.as_str()) == Some("Unit") {
+                                    if visited.insert(format!("unit_prof:{}", tid)) {
+                                        out.push(target_prof);
+                                    }
+                                }
+                            }
+                            if let Some(target_entry) = index.entries_by_id.get(tid) {
+                                Self::find_unit_profiles_with_index(
+                                    target_entry,
+                                    index,
+                                    out,
+                                    visited,
+                                    depth + 1,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(entry_links) = obj.get("entryLinks").and_then(|v| v.as_array()) {
+                for el in entry_links {
+                    if let Some(tid) = el.get("targetId").and_then(|v| v.as_str()) {
+                        if visited.insert(format!("el_unit:{}", tid)) {
+                            if let Some(target_entry) = index.entries_by_id.get(tid) {
+                                Self::find_unit_profiles_with_index(
+                                    target_entry,
+                                    index,
+                                    out,
+                                    visited,
+                                    depth + 1,
+                                );
+                            }
+                            if let Some(target_prof) = index.profiles_by_id.get(tid) {
+                                if target_prof.get("typeName").and_then(|v| v.as_str()) == Some("Unit") {
+                                    if visited.insert(format!("unit_prof:{}", tid)) {
+                                        out.push(target_prof);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for (k, v) in obj {
+                if k == "entryLinks" || k == "infoLinks" || k == "profiles" {
+                    continue;
+                }
+                Self::find_unit_profiles_with_index(v, index, out, visited, depth + 1);
             }
         } else if let Some(arr) = val.as_array() {
             for item in arr {
-                Self::collect_profiles_by_type(item, type_name, out);
+                Self::find_unit_profiles_with_index(item, index, out, visited, depth + 1);
             }
         }
     }

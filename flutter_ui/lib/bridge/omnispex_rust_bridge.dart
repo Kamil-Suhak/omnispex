@@ -63,6 +63,56 @@ class OmnispexRustBridge {
     return BsDataFaction.fromRustJson(res);
   }
 
+  static List<Map<String, dynamic>> wh40kGetUnitSummaries({
+    required String factionId,
+    bool includeLegends = false,
+    bool includeCrucible = false,
+  }) {
+    final res = callRpc('wh40k_get_unit_summaries', {
+      'faction_id': factionId,
+      'include_legends': includeLegends,
+      'include_crucible': includeCrucible,
+    });
+    if (res is List) {
+      return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
+  static Map<String, dynamic> ktResolveDuel({
+    required int aCrits,
+    required int aNormals,
+    required int aWounds,
+    required int aNormDmg,
+    required int aCritDmg,
+    bool aBrutal = false,
+    bool aShock = false,
+    required int dCrits,
+    required int dNormals,
+    required int dWounds,
+    required int dNormDmg,
+    required int dCritDmg,
+    bool dBrutal = false,
+    bool dShock = false,
+  }) {
+    return _call('kt_resolve_duel', {
+      'a_crits': aCrits,
+      'a_normals': aNormals,
+      'a_wounds': aWounds,
+      'a_norm_dmg': aNormDmg,
+      'a_crit_dmg': aCritDmg,
+      'a_brutal': aBrutal,
+      'a_shock': aShock,
+      'd_crits': dCrits,
+      'd_normals': dNormals,
+      'd_wounds': dWounds,
+      'd_norm_dmg': dNormDmg,
+      'd_crit_dmg': dCritDmg,
+      'd_brutal': dBrutal,
+      'd_shock': dShock,
+    });
+  }
+
   static BsDataUnit wh40kGetUnitDetail(String idOrName, {String? faction}) {
     final res = _call('wh40k_get_unit_detail', {
       'id_or_name': idOrName,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'army_list_builder_screen.dart';
 import '../models/simulation_models.dart';
+import '../providers/app_state_provider.dart';
 import '../services/simulation_service.dart';
 import '../theme/omnispex_colors.dart';
 import '../theme/omnispex_theme.dart';
@@ -29,6 +30,18 @@ final benchIsStationaryProvider = StateProvider<bool>((ref) => true);
 final benchHasChargedProvider = StateProvider<bool>((ref) => false);
 final benchTargetInCoverProvider = StateProvider<bool>((ref) => false);
 
+const _kFallbackWeapon = WeaponUiProfile(
+  name: 'Standard Profile',
+  profileName: 'Standard',
+  range: 24,
+  attacks: '2',
+  skill: 3,
+  strength: 4,
+  ap: 1,
+  damage: '1',
+  abilities: [],
+);
+
 final archetypeBenchmarkReportProvider =
     Provider<BenchmarkRosterReportUi>((ref) {
   final weaponIdxA = ref.watch(benchWeaponIndexAProvider);
@@ -44,7 +57,8 @@ final archetypeBenchmarkReportProvider =
   final hasCharged = ref.watch(benchHasChargedProvider);
   final targetInCover = ref.watch(benchTargetInCoverProvider);
 
-  final weapons = SimulationService.defaultWeapons;
+  final customArsenal = ref.watch(customArsenalProvider);
+  final weapons = customArsenal.isNotEmpty ? customArsenal : const [_kFallbackWeapon];
   final activeWeaponA = weapons[weaponIdxA % weapons.length];
   final activeWeaponB = weapons[weaponIdxB % weapons.length];
 
@@ -124,7 +138,8 @@ class ListBuildingScreen extends ConsumerWidget {
     final hasCharged = ref.watch(benchHasChargedProvider);
     final targetInCover = ref.watch(benchTargetInCoverProvider);
 
-    final weapons = SimulationService.defaultWeapons;
+    final customArsenal = ref.watch(customArsenalProvider);
+    final weapons = customArsenal.isNotEmpty ? customArsenal : const [_kFallbackWeapon];
     final activeWeaponA = weapons[weaponIdxA % weapons.length];
     final activeWeaponB = weapons[weaponIdxB % weapons.length];
 

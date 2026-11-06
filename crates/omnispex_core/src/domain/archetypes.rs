@@ -34,10 +34,10 @@ impl Default for ArchetypeRoster {
                 ArchetypeEntry {
                     id: "meq".to_string(),
                     label: "Standard Marine (MEQ)".to_string(),
-                    description: "T4 Sv 3+ 2W (e.g. Intercessors, Legionaries)".to_string(),
+                    description: "T5 Sv 3+ 2W (e.g. Intercessors, Legionaries)".to_string(),
                     target: UnitProfile::uniform(
                         "Intercessor Squad",
-                        4,
+                        5,
                         ModelProfile::new("Space Marine", 2, 3, None, None),
                         5,
                         vec![Keyword::Infantry],
@@ -46,10 +46,10 @@ impl Default for ArchetypeRoster {
                 ArchetypeEntry {
                     id: "teq".to_string(),
                     label: "Heavy Infantry / Elite (TEQ)".to_string(),
-                    description: "T5 Sv 2+ 4++ 3W (e.g. Terminators, Custodes)".to_string(),
+                    description: "T6 Sv 2+ 4++ 3W (e.g. Terminators, Custodes)".to_string(),
                     target: UnitProfile::uniform(
                         "Terminator Squad",
-                        5,
+                        6,
                         ModelProfile::new("Terminator", 3, 2, Some(4), None),
                         5,
                         vec![Keyword::Infantry],

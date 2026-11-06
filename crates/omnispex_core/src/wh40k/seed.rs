@@ -102,6 +102,9 @@ fn build_space_marines_seed() -> FactionCatalogue {
             id: "det-sm-gladius".to_string(),
             name: "Gladius Task Force".to_string(),
             dp_cost: 3,
+            is_legends: false,
+            is_crucible: false,
+            is_unverified_cost: false,
             force_dispositions: vec!["TAKE AND HOLD".to_string(), "PURGE THE FOE".to_string()],
             unique_tag: None,
             rules: vec![RuleEntry {
@@ -138,6 +141,7 @@ fn build_space_marines_seed() -> FactionCatalogue {
                 faction_name: "Space Marines".to_string(),
                 group_title: Some("Characters".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(80),
                 profile: captain_profile,
                 weapons: vec![
@@ -191,6 +195,7 @@ fn build_space_marines_seed() -> FactionCatalogue {
                 faction_name: "Space Marines".to_string(),
                 group_title: Some("Battleline".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(80),
                 profile: intercessor_profile,
                 weapons: vec![
@@ -261,6 +266,7 @@ fn build_space_marines_seed() -> FactionCatalogue {
                 faction_name: "Space Marines".to_string(),
                 group_title: Some("Other Datasheets".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(170),
                 profile: terminator_profile,
                 weapons: vec![
@@ -319,6 +325,7 @@ fn build_space_marines_seed() -> FactionCatalogue {
                 faction_name: "Space Marines".to_string(),
                 group_title: Some("Vehicles".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(210),
                 profile: redemptor_profile,
                 weapons: vec![
@@ -371,6 +378,7 @@ fn build_space_marines_seed() -> FactionCatalogue {
                 faction_name: "Space Marines".to_string(),
                 group_title: Some("Dedicated Transports".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(80),
                 profile: impulsor_profile,
                 weapons: vec![WeaponProfile::new(
@@ -463,6 +471,9 @@ fn build_orks_seed() -> FactionCatalogue {
             id: "det-orks-war-horde".to_string(),
             name: "War Horde".to_string(),
             dp_cost: 3,
+            is_legends: false,
+            is_crucible: false,
+            is_unverified_cost: false,
             force_dispositions: vec!["TAKE AND HOLD".to_string(), "PURGE THE FOE".to_string()],
             unique_tag: None,
             rules: vec![RuleEntry {
@@ -488,6 +499,7 @@ fn build_orks_seed() -> FactionCatalogue {
                 faction_name: "Orks".to_string(),
                 group_title: Some("Characters".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(70),
                 profile: warboss_profile,
                 weapons: vec![
@@ -545,6 +557,7 @@ fn build_orks_seed() -> FactionCatalogue {
                 faction_name: "Orks".to_string(),
                 group_title: Some("Battleline".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(85),
                 profile: boyz_profile,
                 weapons: vec![
@@ -603,6 +616,7 @@ fn build_orks_seed() -> FactionCatalogue {
                 faction_name: "Orks".to_string(),
                 group_title: Some("Vehicles".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(160),
                 profile: bw_profile,
                 weapons: vec![WeaponProfile::new(
@@ -697,6 +711,9 @@ fn build_necrons_seed() -> FactionCatalogue {
             id: "det-necrons-awakened".to_string(),
             name: "Awakened Dynasty".to_string(),
             dp_cost: 3,
+            is_legends: false,
+            is_crucible: false,
+            is_unverified_cost: false,
             force_dispositions: vec!["TAKE AND HOLD".to_string()],
             unique_tag: None,
             rules: vec![RuleEntry {
@@ -722,6 +739,7 @@ fn build_necrons_seed() -> FactionCatalogue {
                 faction_name: "Necrons".to_string(),
                 group_title: Some("Characters".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(85),
                 profile: overlord_profile,
                 weapons: vec![WeaponProfile::new(
@@ -760,6 +778,7 @@ fn build_necrons_seed() -> FactionCatalogue {
                 faction_name: "Necrons".to_string(),
                 group_title: Some("Battleline".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(90),
                 profile: warriors_profile,
                 weapons: vec![WeaponProfile::new(
@@ -846,6 +865,9 @@ fn build_aeldari_seed() -> FactionCatalogue {
             id: "det-aeldari-warhost".to_string(),
             name: "Warhost".to_string(),
             dp_cost: 3,
+            is_legends: false,
+            is_crucible: false,
+            is_unverified_cost: false,
             force_dispositions: vec!["TAKE AND HOLD".to_string()],
             unique_tag: None,
             rules: vec![],
@@ -859,6 +881,7 @@ fn build_aeldari_seed() -> FactionCatalogue {
                 faction_name: "Aeldari".to_string(),
                 group_title: Some("Characters".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(75),
                 profile: autarch_profile,
                 weapons: vec![WeaponProfile::new(
@@ -897,6 +920,7 @@ fn build_aeldari_seed() -> FactionCatalogue {
                 faction_name: "Aeldari".to_string(),
                 group_title: Some("Battleline".to_string()),
                 is_legends: false,
+                is_crucible: false,
                 points_cost: Some(100),
                 profile: guardians_profile,
                 weapons: vec![WeaponProfile::new(

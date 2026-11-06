@@ -52,6 +52,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final iterations = ref.watch(simulationIterationsProvider);
     final confidence = ref.watch(confidenceThresholdProvider);
     final archetypes = ref.watch(customArchetypesProvider);
+    final settings = ref.watch(userSettingsProvider);
 
     final filteredFactions = FactionRegistry.allFactions.where((f) {
       if (_factionFilter.trim().isEmpty) return true;
@@ -537,7 +538,110 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                           onPressed: () => _showBackupRestoreDialog(context, ref),
                         ),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.key, size: 14),
+                          label: Text(
+                            "GENERATE NEW KEY",
+                            style: OmnispexTypography.monoStatBadge.copyWith(fontSize: 10, color: OmnispexColors.redIneffective),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: OmnispexColors.redIneffective,
+                            side: const BorderSide(color: OmnispexColors.redIneffective),
+                          ),
+                          onPressed: () => _showRegenerateKeyDialog(context),
+                        ),
                       ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // 5. Content & Tournament Rules
+              TacticalCard(
+                title: "5. CONTENT & TOURNAMENT RULES",
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        "Ignore Legends Content",
+                        style: OmnispexTypography.body.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        "Exclude unapproved Warhammer 40,000 Legends datasheets and detachments from army builder, datasheets, and collection.",
+                        style: OmnispexTypography.bodyMuted.copyWith(fontSize: 12),
+                      ),
+                      value: settings.ignoreLegends,
+                      activeThumbColor: OmnispexColors.amber,
+                      onChanged: (val) {
+                        ref.read(personalStoreProvider.notifier).updateSettings(
+                          settings.copyWith(ignoreLegends: val),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1, color: OmnispexColors.border),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        "Ignore Crucible Content",
+                        style: OmnispexTypography.body.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        "Exclude Crucible experimental or narrative rules from matched play views.",
+                        style: OmnispexTypography.bodyMuted.copyWith(fontSize: 12),
+                      ),
+                      value: settings.ignoreCrucible,
+                      activeThumbColor: OmnispexColors.amber,
+                      onChanged: (val) {
+                        ref.read(personalStoreProvider.notifier).updateSettings(
+                          settings.copyWith(ignoreCrucible: val),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // 6. Appearance & Display
+              TacticalCard(
+                title: "6. APPEARANCE & DISPLAY",
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text("THEME MODE", style: OmnispexTypography.label),
+                    const SizedBox(height: 8),
+                    SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: 'dark', label: Text('Dark (Default)')),
+                        ButtonSegment(value: 'light', label: Text('Light')),
+                        ButtonSegment(value: 'system', label: Text('System')),
+                      ],
+                      selected: {settings.themeMode},
+                      onSelectionChanged: (val) {
+                        ref.read(personalStoreProvider.notifier).updateSettings(
+                          settings.copyWith(themeMode: val.first),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Text("ROSTER DENSITY", style: OmnispexTypography.label),
+                    const SizedBox(height: 8),
+                    SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: 'comfortable', label: Text('Comfortable')),
+                        ButtonSegment(value: 'compact', label: Text('Compact')),
+                      ],
+                      selected: {settings.rosterDensity},
+                      onSelectionChanged: (val) {
+                        ref.read(personalStoreProvider.notifier).updateSettings(
+                          settings.copyWith(rosterDensity: val.first),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -545,6 +649,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  void _showRegenerateKeyDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: OmnispexColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: OmnispexColors.border),
+        ),
+        title: Text('Regenerate Device Access Key?', style: OmnispexTypography.h3),
+        content: Text(
+          'Generating a new access key will replace the current device token. Other devices paired with the old token will no longer sync until updated with the new key.',
+          style: OmnispexTypography.bodyMuted,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: OmnispexColors.textMuted)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: OmnispexColors.redIneffective,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final fresh = await AuthService.generateNewKey();
+              if (!mounted) return;
+              setState(() => _credentials = fresh);
+              ScaffoldMessenger.of(this.context).showSnackBar(
+                const SnackBar(
+                  content: Text('Generated fresh device access key.'),
+                  backgroundColor: OmnispexColors.surfaceCard,
+                ),
+              );
+            },
+            child: const Text('Regenerate'),
+          ),
+        ],
       ),
     );
   }

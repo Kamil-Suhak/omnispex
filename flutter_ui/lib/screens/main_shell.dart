@@ -74,9 +74,9 @@ class _MainShellState extends ConsumerState<MainShell> {
         label: is40k ? 'Datasheets' : 'Operatives',
       ),
       const NavigationDestination(
-        icon: Icon(Icons.bookmark_border),
-        selectedIcon: Icon(Icons.bookmark),
-        label: 'Wishlist',
+        icon: Icon(Icons.inventory_2_outlined),
+        selectedIcon: Icon(Icons.inventory_2),
+        label: 'Collection',
       ),
       const NavigationDestination(
         icon: Icon(Icons.emoji_events_outlined),
@@ -107,9 +107,9 @@ class _MainShellState extends ConsumerState<MainShell> {
         label: Text(is40k ? 'Datasheets' : 'Operatives'),
       ),
       const NavigationRailDestination(
-        icon: Icon(Icons.bookmark_border),
-        selectedIcon: Icon(Icons.bookmark),
-        label: Text('Wishlist'),
+        icon: Icon(Icons.inventory_2_outlined),
+        selectedIcon: Icon(Icons.inventory_2),
+        label: Text('Collection'),
       ),
       const NavigationRailDestination(
         icon: Icon(Icons.emoji_events_outlined),

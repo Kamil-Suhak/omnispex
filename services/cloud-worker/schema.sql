@@ -51,3 +51,13 @@ CREATE TABLE IF NOT EXISTS match_history (
 
 CREATE INDEX IF NOT EXISTS idx_match_history_key_system
     ON match_history(key_hash, game_system, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS shared_rosters (
+    share_code TEXT PRIMARY KEY,
+    key_hash TEXT NOT NULL,
+    roster_json TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_shared_rosters_expires ON shared_rosters(expires_at);

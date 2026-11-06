@@ -11,3 +11,7 @@ Future<List<String>> listCachedFactionSlugs() async => [];
 
 Future<String?> readMfmCacheRaw() async => null;
 Future<void> writeMfmCacheRaw(String content) async {}
+
+Future<String?> readActiveMatchSnapshotRaw() async => null;
+Future<void> writeActiveMatchSnapshotRaw(String content) async {}
+

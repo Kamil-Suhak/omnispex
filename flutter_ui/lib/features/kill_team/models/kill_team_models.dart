@@ -153,6 +153,28 @@ class KtWeaponProfileUi {
         'critical_damage': criticalDamage,
         'rules': rules.map((r) => r.toRustJson()).toList(),
       };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is KtWeaponProfileUi &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          weaponType == other.weaponType &&
+          attacks == other.attacks &&
+          hitStat == other.hitStat &&
+          normalDamage == other.normalDamage &&
+          criticalDamage == other.criticalDamage;
+
+  @override
+  int get hashCode => Object.hash(
+        name,
+        weaponType,
+        attacks,
+        hitStat,
+        normalDamage,
+        criticalDamage,
+      );
 }
 
 class OperativeAbilityUi {
@@ -294,6 +316,16 @@ class OperativeDatacardUi {
         'keywords': keywords,
         'max_per_kill_team': maxPerKillTeam,
       };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OperativeDatacardUi &&
+          runtimeType == other.runtimeType &&
+          id == other.id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 class KillTeamPloyUi {

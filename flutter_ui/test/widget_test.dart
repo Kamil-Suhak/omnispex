@@ -82,7 +82,7 @@ void main() {
     // Verify 40K MainShell renders
     expect(find.text('OMNISPEX'), findsOneWidget);
     expect(find.text('PROBABILITY ENGINE'), findsOneWidget);
-    expect(find.text('IN-BATTLE RESOLUTION'), findsOneWidget);
+    expect(find.text('COMMAND POINTS (CP)'), findsOneWidget);
 
     // 1. Navigate to List-Build (11e Army List Builder)
     container.read(currentNavIndexProvider.notifier).state = 1;
@@ -96,10 +96,10 @@ void main() {
     expect(find.text('BSDATA UNIT & WEAPON BROWSER'), findsOneWidget);
     expect(find.text('Terminator Squad'), findsWidgets);
 
-    // 3. Navigate to Wishlist
+    // 3. Navigate to Collection
     container.read(currentNavIndexProvider.notifier).state = 3;
     await tester.pump();
-    expect(find.text('UNIT WISHLIST & HOBBY TRACKER'), findsOneWidget);
+    expect(find.text('MINIATURE COLLECTION'), findsOneWidget);
     expect(find.text('Redemptor Dreadnought'), findsWidgets);
 
     // 4. Navigate to Matches (40K & Kill Team)
@@ -158,7 +158,7 @@ void main() {
 
     // Switch to Fight Strike/Parry duel via Rust FFI
     await tester.tap(find.text('FIGHT (STRIKE / PARRY)'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('MELEE DUEL MODIFIERS'), findsWidgets);
 
     // Tab 1: KtRosterBuilderScreen

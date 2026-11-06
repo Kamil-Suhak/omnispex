@@ -658,6 +658,7 @@ units:
                     faction_name: "Orks".to_string(),
                     group_title: None,
                     is_legends: false,
+                    is_crucible: false,
                     points_cost: None,
                     profile: UnitProfile::default(),
                     weapons: vec![],
@@ -678,6 +679,7 @@ units:
                     faction_name: "Orks".to_string(),
                     group_title: None,
                     is_legends: false,
+                    is_crucible: false,
                     points_cost: None,
                     profile: UnitProfile::default(),
                     weapons: vec![],
@@ -698,6 +700,7 @@ units:
                     faction_name: "Orks".to_string(),
                     group_title: None,
                     is_legends: false,
+                    is_crucible: false,
                     points_cost: None,
                     profile: UnitProfile::default(),
                     weapons: vec![],
@@ -804,11 +807,17 @@ units:
         let item1 = WishlistItem {
             id: "w1".to_string(),
             faction_id: "orks".to_string(),
+            faction_slug: "orks".to_string(),
             faction_name: "Orks".to_string(),
             unit_id: "u-boyz".to_string(),
             unit_name: "Boyz".to_string(),
             quantity_desired: 2,
             quantity_owned: 1,
+            unbuilt: 0,
+            assembled: 1,
+            primed: 0,
+            battle_ready: 0,
+            parade_ready: 0,
             points_per_unit: 85,
             priority: WishlistPriority::High,
             state: AcquisitionState::Assembled,
@@ -821,11 +830,17 @@ units:
         let item2 = WishlistItem {
             id: "w2".to_string(),
             faction_id: "orks".to_string(),
+            faction_slug: "orks".to_string(),
             faction_name: "Orks".to_string(),
             unit_id: "u-boyz".to_string(),
             unit_name: "Boyz".to_string(),
             quantity_desired: 3,
             quantity_owned: 1,
+            unbuilt: 0,
+            assembled: 0,
+            primed: 0,
+            battle_ready: 1,
+            parade_ready: 0,
             points_per_unit: 85,
             priority: WishlistPriority::Critical,
             state: AcquisitionState::BattleReady,
@@ -1380,5 +1395,146 @@ units:
         assert_eq!(kt_details.player_crit_total, 5);
         assert_eq!(kt_details.player_primary_bonus, 3); // ceil(5 / 2) = 3
         assert_eq!(kt_details.player_total, 5 + 4 + 6 + 3 + 2);
+    }
+
+    #[test]
+    fn test_recursive_unit_resolution_and_mfm_dp_and_archetypes() {
+        // 1. Verify MEQ T5, TEQ T6
+        let archetypes = ArchetypeRoster::default();
+        let meq = archetypes.archetypes.iter().find(|a| a.id == "meq").unwrap();
+        assert_eq!(meq.target.toughness, 5);
+        let teq = archetypes.archetypes.iter().find(|a| a.id == "teq").unwrap();
+        assert_eq!(teq.target.toughness, 6);
+
+        // 2. Test recursive profile resolution with Battlescribe data
+        let bs_json = serde_json::json!({
+            "catalogue": {
+                "id": "orks-cat-1",
+                "name": "Orks",
+                "revision": 1,
+                "sharedProfiles": [
+                    {
+                        "id": "prof-deffkopta",
+                        "name": "Deffkopta",
+                        "typeName": "Unit",
+                        "characteristics": [
+                            { "name": "M", "$text": "12\"" },
+                            { "name": "T", "$text": "6" },
+                            { "name": "Sv", "$text": "4+" },
+                            { "name": "W", "$text": "4" },
+                            { "name": "LD", "$text": "7+" },
+                            { "name": "OC", "$text": "2" }
+                        ]
+                    }
+                ],
+                "selectionEntries": [
+                    {
+                        "id": "entry-deffkoptas",
+                        "name": "Deffkoptas",
+                        "type": "unit",
+                        "categoryLinks": [
+                            { "name": "Vehicle" },
+                            { "name": "Fly" }
+                        ],
+                        "selectionEntries": [
+                            {
+                                "id": "model-deffkopta",
+                                "name": "Deffkopta",
+                                "type": "model",
+                                "infoLinks": [
+                                    {
+                                        "id": "il-deffkopta-prof",
+                                        "targetId": "prof-deffkopta",
+                                        "type": "profile"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "sharedSelectionEntryGroups": [
+                    {
+                        "name": "Detachment Choice",
+                        "selectionEntries": [
+                            {
+                                "id": "det-war-horde-entry",
+                                "name": "War Horde",
+                                "rules": [
+                                    {
+                                        "id": "r-get-stuck-in",
+                                        "name": "Get Stuck In",
+                                        "description": "Melee weapons have Sustained Hits 1"
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "det-custom-unverified",
+                                "name": "Speed Freaks Renegades",
+                                "rules": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        });
+
+        let mut catalogue = BsDataParser::parse_rich_catalogue_with_libraries(&bs_json, &[])
+            .expect("BS JSON parsing failed");
+
+        // Deffkoptas unit should be successfully found despite profile being in sharedProfiles via child selection entry!
+        let deffkoptas = catalogue.units.iter().find(|u| u.name == "Deffkoptas");
+        assert!(
+            deffkoptas.is_some(),
+            "Deffkoptas must be resolved via child selectionEntries infoLink"
+        );
+        let dk = deffkoptas.unwrap();
+        assert_eq!(dk.profile.toughness, 6);
+        assert_eq!(dk.profile.movement, "12\"");
+        assert_eq!(dk.profile.model_groups[0].model.wounds, 4);
+
+        // Detachments initially have is_unverified_cost = true, dp_cost = 0
+        let wh = catalogue
+            .detachments
+            .iter()
+            .find(|d| d.name == "War Horde")
+            .unwrap();
+        assert_eq!(wh.dp_cost, 0);
+        assert!(wh.is_unverified_cost);
+
+        // Now merge MFM YAML
+        let mfm_yaml = r#"
+name: Orks
+slug: orks
+version: "1.6"
+detachments:
+  - name: War Horde
+    dp: 3
+    objectives: ["TAKE AND HOLD"]
+    enhancements:
+      - name: "Headwoppa's Killchoppa"
+        points: 20
+"#;
+        let mfm = parse_mfm_faction_yaml(mfm_yaml).expect("MFM parse failed");
+        merge_mfm_into_faction(&mut catalogue, &mfm);
+
+        let wh_after = catalogue
+            .detachments
+            .iter()
+            .find(|d| d.name == "War Horde")
+            .unwrap();
+        assert_eq!(wh_after.dp_cost, 3, "War Horde authoritative DP must be 3");
+        assert!(!wh_after.is_unverified_cost);
+
+        // Speed Freaks Renegades was not in MFM, so it remains unverified and creates a warning
+        let unverified = catalogue
+            .detachments
+            .iter()
+            .find(|d| d.name == "Speed Freaks Renegades")
+            .unwrap();
+        assert!(unverified.is_unverified_cost);
+        assert!(catalogue
+            .warnings
+            .iter()
+            .any(|w| w.contains("Speed Freaks Renegades")));
     }
 }

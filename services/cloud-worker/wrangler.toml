@@ -13,3 +13,6 @@ binding = "DB"
 database_name = "omnispex-db"
 database_id = "42626453-b94a-4f19-9c7e-7521738890e3"
 
+[triggers]
+crons = ["0 3 * * *"]
+

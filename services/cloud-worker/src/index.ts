@@ -58,6 +58,18 @@ export async function sha256Hex(input: string): Promise<string> {
     .join('');
 }
 
+const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+export function generateCrockfordCode(): string {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += CROCKFORD_ALPHABET[bytes[i] % 32];
+  }
+  return code;
+}
+
 function extractBearerKey(request: Request): string | null {
   const auth = request.headers.get('Authorization') || '';
   if (!auth.startsWith('Bearer ')) {
@@ -165,6 +177,36 @@ export default {
     // Delegate static website requests to Cloudflare Workers Assets binding
     if (env.ASSETS && !path.startsWith('/api')) {
       return env.ASSETS.fetch(request);
+    }
+
+    // Public unauthenticated route: GET /api/share/:code
+    const shareGetMatch = path.match(/^\/api\/share\/([0-9A-HJKMNP-TV-Z]{6})$/i);
+    if (shareGetMatch && request.method === 'GET') {
+      const code = shareGetMatch[1].toUpperCase();
+      const nowEpoch = Math.floor(Date.now() / 1000);
+      const row = await env.DB
+        .prepare('SELECT roster_json, expires_at FROM shared_rosters WHERE share_code = ?1')
+        .bind(code)
+        .first<{ roster_json: string; expires_at: number }>();
+
+      if (!row || row.expires_at < nowEpoch) {
+        return jsonResponse(
+          { error: 'Shared roster not found or has expired.' },
+          404,
+          headers,
+        );
+      }
+
+      return jsonResponse(
+        {
+          ok: true,
+          share_code: code,
+          roster: safeParseJson(row.roster_json),
+          expires_at: row.expires_at,
+        },
+        200,
+        headers,
+      );
     }
 
     const rawKey = extractBearerKey(request);
@@ -476,6 +518,88 @@ export default {
         }
       }
 
+      const shareRosterMatch = path.match(/^\/api\/rosters\/([^/]+)\/share$/);
+      if (shareRosterMatch && request.method === 'POST') {
+        const rosterId = decodeURIComponent(shareRosterMatch[1]);
+        const rawBody = await request.text();
+        let body: Record<string, unknown> = {};
+        if (rawBody.trim()) {
+          try {
+            body = JSON.parse(rawBody);
+          } catch {
+            return jsonResponse({ error: 'Malformed JSON body.' }, 400, headers);
+          }
+        }
+
+        let rosterJson = '';
+        if (body.roster_json || body.payload_json || body.payload) {
+          const raw = body.roster_json || body.payload_json || body.payload;
+          rosterJson = typeof raw === 'string' ? raw : JSON.stringify(raw);
+        } else {
+          const row = await env.DB
+            .prepare('SELECT payload_json FROM army_rosters WHERE key_hash = ?1 AND id = ?2')
+            .bind(keyHash, rosterId)
+            .first<{ payload_json: string }>();
+          if (!row) {
+            return jsonResponse({ error: `Roster '${rosterId}' not found.` }, 404, headers);
+          }
+          rosterJson = row.payload_json;
+        }
+
+        if (rosterJson.length > 512_000) {
+          return jsonResponse(
+            { error: 'Roster exceeds maximum share size (500 KB).' },
+            413,
+            headers,
+          );
+        }
+
+        const ttlDays = Math.min(Math.max(Number(body.expires_in_days || 30), 1), 90);
+        const nowEpoch = Math.floor(Date.now() / 1000);
+        const expiresAt = nowEpoch + ttlDays * 86400;
+
+        let inserted = false;
+        let finalCode = '';
+        for (let attempt = 0; attempt < 3; attempt++) {
+          finalCode = generateCrockfordCode();
+          try {
+            await env.DB
+              .prepare(
+                `INSERT INTO shared_rosters (share_code, key_hash, roster_json, expires_at, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)`
+              )
+              .bind(finalCode, keyHash, rosterJson, expiresAt, nowEpoch)
+              .run();
+            inserted = true;
+            break;
+          } catch (e: unknown) {
+            const msg = String(e);
+            if (!msg.includes('UNIQUE') && !msg.includes('PRIMARY KEY')) {
+              throw e;
+            }
+          }
+        }
+
+        if (!inserted) {
+          return jsonResponse(
+            { error: 'Failed to generate unique share code after 3 attempts. Please try again.' },
+            500,
+            headers,
+          );
+        }
+
+        return jsonResponse(
+          {
+            ok: true,
+            share_code: finalCode,
+            url: `https://omnispex.app/#/share/${finalCode}`,
+            expires_at: expiresAt,
+          },
+          201,
+          headers,
+        );
+      }
+
       if (path === '/api/wishlists' && request.method === 'GET') {
         const stmt = gameSystemFilter
           ? env.DB.prepare(
@@ -596,6 +720,19 @@ export default {
         return jsonResponse({ error: 'Malformed JSON body.' }, 400, headers);
       }
       return jsonResponse({ error: 'Internal Worker error', detail: msg }, 500, headers);
+    }
+  },
+
+  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    const nowEpoch = Math.floor(Date.now() / 1000);
+    const cleanup = env.DB
+      .prepare('DELETE FROM shared_rosters WHERE expires_at < ?1')
+      .bind(nowEpoch)
+      .run();
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(cleanup);
+    } else {
+      await cleanup;
     }
   },
 };

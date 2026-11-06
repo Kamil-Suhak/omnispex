@@ -149,3 +149,26 @@ Future<void> writeMfmCacheRaw(String content) async {
     await file.writeAsString(content, flush: true);
   } catch (_) {}
 }
+
+// Active Match Snapshot
+Future<String?> readActiveMatchSnapshotRaw() async {
+  try {
+    final dir = await _resolveStorageDir();
+    final file = File('${dir.path}/omnispex_active_match_snapshot.json');
+    if (await file.exists()) {
+      final text = await file.readAsString();
+      if (text.trim().isNotEmpty) return text;
+    }
+  } catch (_) {}
+  return null;
+}
+
+Future<void> writeActiveMatchSnapshotRaw(String content) async {
+  try {
+    final dir = await _resolveStorageDir();
+    if (!await dir.exists()) await dir.create(recursive: true);
+    final file = File('${dir.path}/omnispex_active_match_snapshot.json');
+    await file.writeAsString(content, flush: true);
+  } catch (_) {}
+}
+

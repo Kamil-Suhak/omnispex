@@ -8,6 +8,7 @@ class MockD1Database {
     this.armyRosters = new Map();
     this.wishlists = new Map();
     this.matchHistory = new Map();
+    this.sharedRosters = new Map();
   }
 
   prepare(query) {
@@ -23,6 +24,15 @@ class MockD1Database {
         if (query.includes("SELECT key_hash FROM api_keys WHERE key_hash = ?1")) {
           const kh = bound[0];
           return db.apiKeys.get(kh) || null;
+        }
+        if (query.includes("SELECT roster_json, expires_at FROM shared_rosters WHERE share_code = ?1")) {
+          const code = bound[0];
+          return db.sharedRosters.get(code) || null;
+        }
+        if (query.includes("SELECT payload_json FROM army_rosters WHERE key_hash = ?1 AND id = ?2")) {
+          const [kh, id] = bound;
+          const r = db.armyRosters.get(`${kh}:${id}`);
+          return r ? { payload_json: r.payload_json } : null;
         }
         return null;
       },
@@ -141,6 +151,30 @@ class MockD1Database {
         if (query.includes("DELETE FROM match_history")) {
           const [keyHash, id] = bound;
           db.matchHistory.delete(`${keyHash}:${id}`);
+          return { success: true };
+        }
+        if (query.includes("INSERT INTO shared_rosters")) {
+          const [shareCode, keyHash, rosterJson, expiresAt, createdAt] = bound;
+          if (db.sharedRosters.has(shareCode)) {
+            const err = new Error("UNIQUE constraint failed: shared_rosters.share_code");
+            throw err;
+          }
+          db.sharedRosters.set(shareCode, {
+            share_code: shareCode,
+            key_hash: keyHash,
+            roster_json: rosterJson,
+            expires_at: expiresAt,
+            created_at: createdAt,
+          });
+          return { success: true };
+        }
+        if (query.includes("DELETE FROM shared_rosters WHERE expires_at < ?1")) {
+          const threshold = bound[0];
+          for (const [code, entry] of db.sharedRosters.entries()) {
+            if (entry.expires_at < threshold) {
+              db.sharedRosters.delete(code);
+            }
+          }
           return { success: true };
         }
         return { success: true };
@@ -386,5 +420,83 @@ describe("Omnispex Multi-User Key-Authenticated Cloud Worker", () => {
     );
     assert.equal(wasmRes.status, 200);
     assert.equal(fetchedPath, "/omnispex_flutter.wasm");
+  });
+
+  it("shares an army roster, generates 6-char Crockford code, and allows public unauthenticated retrieval", async () => {
+    const db = new MockD1Database();
+    const env = { DB: db };
+    const authHeaders = {
+      Authorization: `Bearer ${userKeyA}`,
+      "Content-Type": "application/json",
+    };
+
+    // 1. Put a roster first
+    const rosterPayload = {
+      name: "Goff Boyz Waaagh",
+      points: 2000,
+      units: [{ name: "Warboss" }, { name: "Boyz" }],
+    };
+    await worker.fetch(
+      new Request("http://localhost/api/rosters/roster-share-1", {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({
+          name: "Goff Boyz Waaagh",
+          game_system: "wh40k",
+          payload: rosterPayload,
+        }),
+      }),
+      env,
+    );
+
+    // 2. Share the roster (authenticated)
+    const shareRes = await worker.fetch(
+      new Request("http://localhost/api/rosters/roster-share-1/share", {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({ expires_in_days: 14 }),
+      }),
+      env,
+    );
+    assert.equal(shareRes.status, 201);
+    const shareData = await shareRes.json();
+    assert.equal(shareData.ok, true);
+    assert.match(shareData.share_code, /^[0-9A-HJKMNP-TV-Z]{6}$/);
+    assert.ok(shareData.expires_at > Math.floor(Date.now() / 1000));
+    assert.ok(shareData.url.includes(shareData.share_code));
+
+    // 3. Retrieve publicly without Authorization header
+    const publicRes = await worker.fetch(
+      new Request(`http://localhost/api/share/${shareData.share_code}`, {
+        method: "GET",
+      }),
+      env,
+    );
+    assert.equal(publicRes.status, 200);
+    const retrieved = await publicRes.json();
+    assert.equal(retrieved.ok, true);
+    assert.equal(retrieved.share_code, shareData.share_code);
+    assert.equal(retrieved.roster.name, "Goff Boyz Waaagh");
+
+    // 4. Test non-existent share code returns 404
+    const notFoundRes = await worker.fetch(
+      new Request("http://localhost/api/share/999999", { method: "GET" }),
+      env,
+    );
+    assert.equal(notFoundRes.status, 404);
+
+    // 5. Test scheduled cleanup
+    db.sharedRosters.set("EXPIRE", {
+      share_code: "EXPIRE",
+      key_hash: "dummy",
+      roster_json: "{}",
+      expires_at: Math.floor(Date.now() / 1000) - 100, // expired in past
+      created_at: 0,
+    });
+    assert.equal(db.sharedRosters.has("EXPIRE"), true);
+
+    await worker.scheduled({}, env, {});
+    assert.equal(db.sharedRosters.has("EXPIRE"), false);
+    assert.equal(db.sharedRosters.has(shareData.share_code), true);
   });
 });

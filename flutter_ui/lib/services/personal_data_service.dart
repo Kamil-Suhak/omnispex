@@ -516,4 +516,62 @@ class PersonalDataService {
     } catch (_) {}
     return null;
   }
+
+  static Future<Map<String, dynamic>?> shareRoster({
+    required ArmyListUi list,
+    int expiresInDays = 30,
+    String? customEndpoint,
+  }) async {
+    final endpoint = customEndpoint ?? defaultCloudSyncEndpoint;
+    final creds = await AuthService.getOrCreateCredentials();
+    final url = Uri.parse(
+        '$endpoint/api/rosters/${Uri.encodeComponent(list.id)}/share');
+    try {
+      final response = await http
+          .post(
+            url,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ${creds.accessKey}',
+            },
+            body: jsonEncode({
+              'expires_in_days': expiresInDays,
+              'payload': list.toRustJson(),
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+
+      if (response.statusCode == 201) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> && decoded['ok'] == true) {
+          return decoded;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<ArmyListUi?> getSharedRoster({
+    required String shareCode,
+    String? customEndpoint,
+  }) async {
+    final endpoint = customEndpoint ?? defaultCloudSyncEndpoint;
+    final cleanCode = shareCode.trim().toUpperCase();
+    final url = Uri.parse('$endpoint/api/share/$cleanCode');
+    try {
+      final response =
+          await http.get(url).timeout(const Duration(seconds: 8));
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> && decoded['ok'] == true) {
+          final rosterMap = decoded['roster'];
+          if (rosterMap is Map) {
+            return ArmyListUi.fromRustJson(
+                Map<String, dynamic>.from(rosterMap));
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
 }

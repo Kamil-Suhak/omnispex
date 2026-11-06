@@ -64,11 +64,23 @@ pub struct WishlistItem {
     pub id: String,
     pub faction_id: String,
     pub faction_name: String,
+    #[serde(default)]
+    pub faction_slug: String,
     pub unit_id: String,
     pub unit_name: String,
     pub quantity_desired: u32,
     #[serde(default)]
     pub quantity_owned: u32,
+    #[serde(default)]
+    pub unbuilt: u32,
+    #[serde(default)]
+    pub assembled: u32,
+    #[serde(default)]
+    pub primed: u32,
+    #[serde(default)]
+    pub battle_ready: u32,
+    #[serde(default)]
+    pub parade_ready: u32,
     pub points_per_unit: u32,
     pub priority: WishlistPriority,
     pub state: AcquisitionState,

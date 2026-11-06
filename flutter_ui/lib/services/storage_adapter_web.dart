@@ -4,6 +4,7 @@ const _kMainKey = 'omnispex_personal_store_v2';
 const _kBackupKey = 'omnispex_personal_store_v2_bak';
 const _kAuthKey = 'omnispex_device_auth_v1';
 const _kMfmKey = 'omnispex_mfm_cache_v1';
+const _kActiveMatchKey = 'omnispex_active_match_snapshot';
 const _kFactionPrefix = 'omnispex_faction_';
 
 Future<String?> readPersonalStoreRaw() async {
@@ -94,3 +95,19 @@ Future<void> writeMfmCacheRaw(String content) async {
     storage.setItem(_kMfmKey, content);
   } catch (_) {}
 }
+
+Future<String?> readActiveMatchSnapshotRaw() async {
+  try {
+    final storage = web.window.localStorage;
+    return storage.getItem(_kActiveMatchKey);
+  } catch (_) {}
+  return null;
+}
+
+Future<void> writeActiveMatchSnapshotRaw(String content) async {
+  try {
+    final storage = web.window.localStorage;
+    storage.setItem(_kActiveMatchKey, content);
+  } catch (_) {}
+}
+

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/kill_team/models/kill_team_models.dart';
 import '../models/bsdata_models.dart';
@@ -5,6 +6,7 @@ import '../models/omnispex_models.dart';
 import '../models/simulation_models.dart';
 import '../services/personal_data_service.dart';
 import '../services/simulation_service.dart';
+import '../services/storage_adapter.dart';
 
 final currentNavIndexProvider = StateProvider<int>((ref) => 0);
 
@@ -404,6 +406,13 @@ class PersonalStoreNotifier extends StateNotifier<PersonalDataStoreUi> {
 
     final sizeOpt = unit.legalSizeOptions.first;
     final hasWarlord = targetList.units.any((u) => u.isWarlord);
+    final mergedCategories = {
+      ...unit.categories,
+      ...unit.unitProfile.keywords,
+      if (unit.isCharacter) 'Character',
+      if (unit.isEpicHero) 'Epic Hero',
+    }.toList();
+
     final newEntry = RosterUnitEntryUi(
       entryId: 'entry-${DateTime.now().microsecondsSinceEpoch}',
       unitId: unit.id,
@@ -412,7 +421,7 @@ class PersonalStoreNotifier extends StateNotifier<PersonalDataStoreUi> {
       optionDescription: sizeOpt.description,
       basePoints: sizeOpt.points,
       isWarlord: !hasWarlord && unit.isCharacter,
-      categories: unit.categories,
+      categories: mergedCategories,
     );
 
     final updatedList = targetList.copyWith(
@@ -485,9 +494,149 @@ class PersonalStoreNotifier extends StateNotifier<PersonalDataStoreUi> {
     state = restored;
     _persist();
   }
+
+  void updateSettings(UserSettingsUi newSettings) {
+    state = state.copyWith(settings: newSettings);
+    _persist();
+  }
 }
 
 final personalStoreProvider =
     StateNotifierProvider<PersonalStoreNotifier, PersonalDataStoreUi>(
   (ref) => PersonalStoreNotifier(),
 );
+
+final userSettingsProvider = Provider<UserSettingsUi>((ref) {
+  return ref.watch(personalStoreProvider).settings;
+});
+
+class ActiveMatchNotifier extends StateNotifier<MatchStateUi> {
+  ActiveMatchNotifier() : super(const MatchStateUi()) {
+    _loadSnapshot();
+  }
+
+  Future<void> _loadSnapshot() async {
+    try {
+      final raw = await readActiveMatchSnapshotRaw();
+      if (raw != null && raw.trim().isNotEmpty) {
+        final decoded = jsonDecode(raw) as Map<String, dynamic>;
+        state = MatchStateUi.fromJson(decoded);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveSnapshot() async {
+    try {
+      final encoded = jsonEncode(state.toJson());
+      await writeActiveMatchSnapshotRaw(encoded);
+    } catch (_) {}
+  }
+
+  void updateNames({String? attacker, String? defender}) {
+    state = state.copyWith(
+      attackerName: attacker ?? state.attackerName,
+      defenderName: defender ?? state.defenderName,
+    );
+    _saveSnapshot();
+  }
+
+  void nextTurn() {
+    if (state.isAttackerTurn) {
+      state = state.copyWith(isAttackerTurn: false);
+    } else {
+      final nextRound = (state.currentRound < 5) ? state.currentRound + 1 : 5;
+      state = state.copyWith(
+        currentRound: nextRound,
+        isAttackerTurn: true,
+      );
+    }
+    _saveSnapshot();
+  }
+
+  void setRound(int round) {
+    if (round >= 1 && round <= 5) {
+      state = state.copyWith(currentRound: round);
+      _saveSnapshot();
+    }
+  }
+
+  void toggleTurn() {
+    state = state.copyWith(isAttackerTurn: !state.isAttackerTurn);
+    _saveSnapshot();
+  }
+
+  void adjustCp({
+    required bool isAttacker,
+    required int delta,
+    required String reason,
+  }) {
+    final current = isAttacker ? state.attackerCp : state.defenderCp;
+    final updated = (current + delta).clamp(0, 99);
+    final role = isAttacker ? state.attackerName : state.defenderName;
+    final sign = delta > 0 ? '+$delta' : '$delta';
+    final logEntry = 'R${state.currentRound} ($role): $sign CP ($reason)';
+    final newLog = [logEntry, ...state.cpLog].take(30).toList();
+
+    state = isAttacker
+        ? state.copyWith(attackerCp: updated, cpLog: newLog)
+        : state.copyWith(defenderCp: updated, cpLog: newLog);
+    _saveSnapshot();
+  }
+
+  void setPrimaryScore({
+    required bool isAttacker,
+    required int roundIndex,
+    required int score,
+  }) {
+    if (roundIndex < 0 || roundIndex >= 5) return;
+    if (isAttacker) {
+      final list = List<int>.from(state.attackerPrimaryRounds);
+      list[roundIndex] = score.clamp(0, 15);
+      state = state.copyWith(attackerPrimaryRounds: list);
+    } else {
+      final list = List<int>.from(state.defenderPrimaryRounds);
+      list[roundIndex] = score.clamp(0, 15);
+      state = state.copyWith(defenderPrimaryRounds: list);
+    }
+    _saveSnapshot();
+  }
+
+  void setSecondaryScore({
+    required bool isAttacker,
+    required int slot,
+    required int score,
+  }) {
+    final val = score.clamp(0, 20);
+    if (isAttacker) {
+      state = slot == 1
+          ? state.copyWith(attackerSecondary1Score: val)
+          : state.copyWith(attackerSecondary2Score: val);
+    } else {
+      state = slot == 1
+          ? state.copyWith(defenderSecondary1Score: val)
+          : state.copyWith(defenderSecondary2Score: val);
+    }
+    _saveSnapshot();
+  }
+
+  void togglePainted({required bool isAttacker}) {
+    state = isAttacker
+        ? state.copyWith(attackerPainted: !state.attackerPainted)
+        : state.copyWith(defenderPainted: !state.defenderPainted);
+    _saveSnapshot();
+  }
+
+  void resetMatch({String? attackerName, String? defenderName}) {
+    state = MatchStateUi(
+      attackerName: attackerName ?? 'Attacker',
+      defenderName: defenderName ?? 'Defender',
+    );
+    _saveSnapshot();
+  }
+}
+
+final activeMatchStateProvider =
+    StateNotifierProvider<ActiveMatchNotifier, MatchStateUi>(
+  (ref) => ActiveMatchNotifier(),
+);
+

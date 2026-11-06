@@ -175,7 +175,10 @@ pub fn merge_mfm_into_faction(faction: &mut FactionCatalogue, mfm: &MfmFactionFi
             .collect();
 
         if let Some(det) = existing_det {
-            det.dp_cost = mfm_det.dp.unwrap_or(det.dp_cost);
+            if let Some(dp) = mfm_det.dp {
+                det.dp_cost = dp;
+                det.is_unverified_cost = false;
+            }
             det.force_dispositions = mfm_det.objectives.clone();
             det.unique_tag = mfm_det.unique.clone();
             for me in mapped_enhancements {
@@ -193,15 +196,28 @@ pub fn merge_mfm_into_faction(faction: &mut FactionCatalogue, mfm: &MfmFactionFi
                 }
             }
         } else {
+            let is_unverified = mfm_det.dp.is_none();
             faction.detachments.push(DetachmentData {
                 id: format!("det-{}-{}", mfm.slug, det_key.replace(' ', "-")),
                 name: mfm_det.name.clone(),
-                dp_cost: mfm_det.dp.unwrap_or(1),
+                dp_cost: mfm_det.dp.unwrap_or(0),
+                is_legends: false,
+                is_crucible: false,
+                is_unverified_cost: is_unverified,
                 force_dispositions: mfm_det.objectives.clone(),
                 unique_tag: mfm_det.unique.clone(),
                 rules: Vec::new(),
                 enhancements: mapped_enhancements,
             });
+        }
+    }
+
+    for det in &faction.detachments {
+        if det.is_unverified_cost {
+            let w = format!("Detachment '{}' has unverified DP cost.", det.name);
+            if !faction.warnings.contains(&w) {
+                faction.warnings.push(w);
+            }
         }
     }
 

@@ -13,208 +13,8 @@ class SquadPreset {
 }
 
 class SimulationService {
-  static final List<WeaponUiProfile> defaultWeapons = [
-    const WeaponUiProfile(
-      name: 'Missile Launcher',
-      profileName: 'Frag Missile',
-      range: 48,
-      attacks: 'D6',
-      skill: 3,
-      strength: 4,
-      ap: 0,
-      damage: '1',
-      abilities: ['Blast'],
-    ),
-    const WeaponUiProfile(
-      name: 'Missile Launcher',
-      profileName: 'Krak Missile',
-      range: 48,
-      attacks: '1',
-      skill: 3,
-      strength: 9,
-      ap: 2,
-      damage: 'D6',
-      abilities: [],
-    ),
-    const WeaponUiProfile(
-      name: 'Plasma Incinerator',
-      profileName: 'Standard',
-      range: 24,
-      attacks: '2',
-      skill: 3,
-      strength: 7,
-      ap: 2,
-      damage: '1',
-      abilities: ['Rapid Fire 1'],
-    ),
-    const WeaponUiProfile(
-      name: 'Plasma Incinerator',
-      profileName: 'Supercharge',
-      range: 24,
-      attacks: '2',
-      skill: 3,
-      strength: 8,
-      ap: 3,
-      damage: '2',
-      abilities: ['Hazardous', 'Rapid Fire 1'],
-    ),
-    const WeaponUiProfile(
-      name: 'Meltagun',
-      profileName: 'Standard',
-      range: 12,
-      attacks: '1',
-      skill: 3,
-      strength: 9,
-      ap: 4,
-      damage: 'D6',
-      abilities: ['Melta 2'],
-    ),
-    const WeaponUiProfile(
-      name: 'Bolt Rifle',
-      profileName: 'Standard',
-      range: 24,
-      attacks: '2',
-      skill: 3,
-      strength: 4,
-      ap: 1,
-      damage: '1',
-      abilities: ['Heavy'],
-    ),
-    const WeaponUiProfile(
-      name: 'Storm Bolter',
-      profileName: 'Standard',
-      range: 24,
-      attacks: '2',
-      skill: 3,
-      strength: 4,
-      ap: 0,
-      damage: '1',
-      abilities: ['Rapid Fire 2'],
-    ),
-    const WeaponUiProfile(
-      name: 'Lascannon',
-      profileName: 'Standard',
-      range: 48,
-      attacks: '1',
-      skill: 3,
-      strength: 12,
-      ap: 3,
-      damage: 'D6+1',
-      abilities: ['Heavy'],
-    ),
-    const WeaponUiProfile(
-      name: 'Leman Russ Battle Cannon',
-      profileName: 'Standard',
-      range: 48,
-      attacks: 'D6+3',
-      skill: 4,
-      strength: 10,
-      ap: 1,
-      damage: '3',
-      abilities: ['Blast'],
-    ),
-    const WeaponUiProfile(
-      name: 'Heavy Bolter',
-      profileName: 'Standard',
-      range: 36,
-      attacks: '3',
-      skill: 4,
-      strength: 5,
-      ap: 1,
-      damage: '2',
-      abilities: ['Sustained Hits 1', 'Heavy'],
-    ),
-    const WeaponUiProfile(
-      name: 'Power Fist',
-      profileName: 'Melee',
-      range: 0,
-      attacks: '3',
-      skill: 3,
-      strength: 8,
-      ap: 2,
-      damage: '2',
-      abilities: [],
-    ),
-    const WeaponUiProfile(
-      name: 'Thunder Hammer',
-      profileName: 'Melee',
-      range: 0,
-      attacks: '3',
-      skill: 4,
-      strength: 8,
-      ap: 2,
-      damage: '2',
-      abilities: ['Devastating Wounds'],
-    ),
-    const WeaponUiProfile(
-      name: 'Astartes Chainsword',
-      profileName: 'Melee',
-      range: 0,
-      attacks: '4',
-      skill: 3,
-      strength: 4,
-      ap: 1,
-      damage: '1',
-      abilities: [],
-    ),
-    const WeaponUiProfile(
-      name: 'Master-crafted Power Weapon',
-      profileName: 'Melee',
-      range: 0,
-      attacks: '4',
-      skill: 2,
-      strength: 5,
-      ap: 2,
-      damage: '2',
-      abilities: ['Lance'],
-    ),
-  ];
-
-  static final List<SquadPreset> defaultSquadPresets = [
-    SquadPreset(
-      name: 'Terminators (4x Storm Bolter + 1x Frag Cyclone)',
-      loadout: [
-        WeaponLoadoutEntry(
-            weapon: defaultWeapons.firstWhere((w) => w.name == 'Storm Bolter'),
-            count: 4),
-        WeaponLoadoutEntry(
-            weapon: defaultWeapons
-                .firstWhere((w) => w.profileName == 'Frag Missile'),
-            count: 1),
-      ],
-    ),
-    SquadPreset(
-      name: 'Leman Russ (Battle Cannon + 2x Heavy Bolter + Lascannon)',
-      loadout: [
-        WeaponLoadoutEntry(
-            weapon: defaultWeapons
-                .firstWhere((w) => w.name == 'Leman Russ Battle Cannon'),
-            count: 1),
-        WeaponLoadoutEntry(
-            weapon: defaultWeapons.firstWhere((w) => w.name == 'Heavy Bolter'),
-            count: 2),
-        WeaponLoadoutEntry(
-            weapon: defaultWeapons.firstWhere((w) => w.name == 'Lascannon'),
-            count: 1),
-      ],
-    ),
-    SquadPreset(
-      name: 'Intercessor Squad (5x Bolt Rifle)',
-      loadout: [
-        WeaponLoadoutEntry(
-            weapon: defaultWeapons.firstWhere((w) => w.name == 'Bolt Rifle'),
-            count: 5),
-      ],
-    ),
-    SquadPreset(
-      name: 'Terminator Melee (5x Power Fist)',
-      loadout: [
-        WeaponLoadoutEntry(
-            weapon: defaultWeapons.firstWhere((w) => w.name == 'Power Fist'),
-            count: 5),
-      ],
-    ),
-  ];
+  static const List<WeaponUiProfile> defaultWeapons = [];
+  static const List<SquadPreset> defaultSquadPresets = [];
 
   static final List<ArchetypeEntryUi> defaultArchetypes = [
     const ArchetypeEntryUi(
@@ -236,10 +36,10 @@ class SimulationService {
     const ArchetypeEntryUi(
       id: 'meq',
       label: 'Standard Marine (MEQ)',
-      description: 'T4 Sv 3+ 2W 5 Models (e.g. Intercessors, Legionaries)',
+      description: 'T5 Sv 3+ 2W 5 Models (e.g. Intercessors, Legionaries)',
       target: UnitUiProfile(
         name: 'Intercessor Squad',
-        toughness: 4,
+        toughness: 5,
         save: 3,
         invuln: null,
         fnp: null,
@@ -251,10 +51,10 @@ class SimulationService {
     const ArchetypeEntryUi(
       id: 'teq',
       label: 'Heavy Elite Infantry (TEQ)',
-      description: 'T5 Sv 2+ 4++ 3W 5 Models (e.g. Terminators, Custodes)',
+      description: 'T6 Sv 2+ 4++ 3W 5 Models (e.g. Terminators, Custodes)',
       target: UnitUiProfile(
         name: 'Terminator Squad',
-        toughness: 5,
+        toughness: 6,
         save: 2,
         invuln: 4,
         fnp: null,

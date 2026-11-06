@@ -342,9 +342,20 @@ pub struct Wh40kSearchRequestDto {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct Wh40kLookupRequestDto {
-    pub id_or_name: String,
+pub struct Wh40kFactionUnitsRequestDto {
+    #[serde(alias = "faction", alias = "faction_slug")]
+    pub faction_id: String,
     #[serde(default)]
+    pub include_legends: bool,
+    #[serde(default)]
+    pub include_crucible: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Wh40kLookupRequestDto {
+    #[serde(alias = "unit_id", alias = "id")]
+    pub id_or_name: String,
+    #[serde(default, alias = "faction_id", alias = "faction_slug")]
     pub faction: Option<String>,
 }
 
@@ -530,6 +541,36 @@ pub struct KtMatchStatsRequestDto {
     pub player_team_filter: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct KtMeleeDuelRequestDto {
+    pub a_crits: u32,
+    pub a_normals: u32,
+    pub a_wounds: u32,
+    pub a_norm_dmg: u32,
+    pub a_crit_dmg: u32,
+    #[serde(default)]
+    pub a_brutal: bool,
+    #[serde(default)]
+    pub a_shock: bool,
+    pub d_crits: u32,
+    pub d_normals: u32,
+    pub d_wounds: u32,
+    pub d_norm_dmg: u32,
+    pub d_crit_dmg: u32,
+    #[serde(default)]
+    pub d_brutal: bool,
+    #[serde(default)]
+    pub d_shock: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct KtMeleeDuelResultDto {
+    pub final_attacker_wounds: u32,
+    pub final_defender_wounds: u32,
+    pub attacker_killed: bool,
+    pub defender_killed: bool,
+}
+
 // ============================================================================
 // Central JSON RPC Dispatcher
 // ============================================================================
@@ -595,6 +636,27 @@ pub fn dispatch_command(action: &str, payload_json: &str) -> Result<String, Stri
                     unit_count: f.units.len(),
                     detachment_count: f.detachments.len(),
                 })
+                .collect();
+            serde_json::to_string(&summaries).map_err(|e| e.to_string())
+        }
+
+        "wh40k_get_unit_summaries" => {
+            let req: Wh40kFactionUnitsRequestDto = serde_json::from_str(payload_json)
+                .map_err(|e| format!("Invalid Wh40kFactionUnitsRequestDto: {}", e))?;
+            let st = engine_state()
+                .read()
+                .map_err(|_| "EngineState read lock poisoned".to_string())?;
+            let faction = st
+                .find_wh40k_faction(&req.faction_id)
+                .ok_or_else(|| format!("40K Faction '{}' not found in EngineState", req.faction_id))?;
+            let summaries: Vec<Wh40kUnitSummaryDto> = faction
+                .units
+                .iter()
+                .filter(|u| {
+                    (req.include_legends || !u.is_legends)
+                        && (req.include_crucible || !u.is_crucible)
+                })
+                .map(Wh40kUnitSummaryDto::from_unit)
                 .collect();
             serde_json::to_string(&summaries).map_err(|e| e.to_string())
         }
@@ -1018,6 +1080,35 @@ pub fn dispatch_command(action: &str, payload_json: &str) -> Result<String, Stri
                 req.iterations,
             );
             serde_json::to_string(&report).map_err(|e| e.to_string())
+        }
+
+        "kt_resolve_duel" => {
+            let req: KtMeleeDuelRequestDto = serde_json::from_str(payload_json)
+                .map_err(|e| format!("Invalid KtMeleeDuelRequestDto: {}", e))?;
+            let (final_a_w, final_d_w) =
+                omnispex_core::kill_team::engine::fighting::resolve_optimal_kt_melee_duel(
+                    req.a_crits,
+                    req.a_normals,
+                    req.a_wounds,
+                    req.a_norm_dmg,
+                    req.a_crit_dmg,
+                    req.a_brutal,
+                    req.a_shock,
+                    req.d_crits,
+                    req.d_normals,
+                    req.d_wounds,
+                    req.d_norm_dmg,
+                    req.d_crit_dmg,
+                    req.d_brutal,
+                    req.d_shock,
+                );
+            let res = KtMeleeDuelResultDto {
+                final_attacker_wounds: final_a_w,
+                final_defender_wounds: final_d_w,
+                attacker_killed: final_a_w == 0,
+                defender_killed: final_d_w == 0,
+            };
+            serde_json::to_string(&res).map_err(|e| e.to_string())
         }
 
         "kt_validate_roster" => {

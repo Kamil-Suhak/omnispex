@@ -11,7 +11,9 @@ import '../theme/omnispex_colors.dart';
 import '../theme/omnispex_theme.dart';
 import '../theme/omnispex_typography.dart';
 import '../widgets/compact_unit_tile.dart';
+import '../widgets/import_roster_dialog.dart';
 import '../widgets/scannable_metric_card.dart';
+import '../widgets/share_code_dialog.dart';
 import '../widgets/stat_badge.dart';
 import '../widgets/tactical_card.dart';
 import '../widgets/unit_details_modal.dart';
@@ -319,6 +321,25 @@ class ArmyListBuilderScreen extends ConsumerWidget {
               ),
               onPressed: () => _showCreateListDialog(context, ref, factions),
             ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.download, size: 14),
+              label: Text(
+                'IMPORT CODE',
+                style: OmnispexTypography.monoStatBadge.copyWith(fontSize: 11),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: OmnispexColors.amber,
+                side: const BorderSide(color: OmnispexColors.amber),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+              onPressed: () {
+                showDialog<void>(
+                  context: context,
+                  builder: (_) => const ImportRosterDialog(),
+                );
+              },
+            ),
             if (activeList != null) ...[
               OutlinedButton.icon(
                 icon: const Icon(Icons.copy, size: 14),
@@ -343,6 +364,26 @@ class ArmyListBuilderScreen extends ConsumerWidget {
                       content: Text("Duplicated '${copy.name}'"),
                       backgroundColor: OmnispexColors.surfaceElevated,
                     ),
+                  );
+                },
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.share, size: 14),
+                label: Text(
+                  'SHARE CODE',
+                  style:
+                      OmnispexTypography.monoStatBadge.copyWith(fontSize: 11),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: OmnispexColors.accent,
+                  side: const BorderSide(color: OmnispexColors.accent),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ),
+                onPressed: () {
+                  showDialog<void>(
+                    context: context,
+                    builder: (_) => ShareCodeDialog(list: activeList),
                   );
                 },
               ),
@@ -903,13 +944,23 @@ class ArmyListBuilderScreen extends ConsumerWidget {
     if (activeFaction != null) {
       for (final selDet in list.detachments) {
         final detData = activeFaction.detachments
-            .where((d) => d.id == selDet.id || d.name == selDet.name)
+            .where((d) =>
+                d.id.trim().toLowerCase() == selDet.id.trim().toLowerCase() ||
+                d.name.trim().toLowerCase() == selDet.name.trim().toLowerCase())
             .firstOrNull;
         if (detData != null) {
           availableEnhancements.addAll(detData.enhancements);
         }
       }
+      if (availableEnhancements.isEmpty && list.detachments.isEmpty) {
+        for (final det in activeFaction.detachments) {
+          availableEnhancements.addAll(det.enhancements);
+        }
+      }
     }
+
+    final store = ref.watch(personalStoreProvider);
+    final claimedByUnitKey = <String, ({int claimedOwned, int claimedPainted})>{};
 
     final nonCharacterEntries =
         list.units.where((u) => !u.isCharacter).toList();
@@ -938,6 +989,29 @@ class ArmyListBuilderScreen extends ConsumerWidget {
                 final hasViolation = validation?.violations.any(
                         (v) => v.affectedEntryId == entry.entryId) ??
                     false;
+
+                // Collection Readiness Evaluation
+                final unitKey = entry.unitName.trim().toLowerCase();
+                final matchingWishlist = store.wishlistItems.where((w) {
+                  return w.unitName.trim().toLowerCase() == unitKey ||
+                      w.unitId.trim().toLowerCase() == entry.unitId.trim().toLowerCase();
+                }).toList();
+
+                final totalModelsInCollection = matchingWishlist.fold<int>(0, (s, w) => s + w.totalModelsOwned);
+                final totalPaintedInCollection = matchingWishlist.fold<int>(0, (s, w) => s + w.totalModelsPainted);
+
+                final previouslyClaimed = claimedByUnitKey[unitKey] ?? (claimedOwned: 0, claimedPainted: 0);
+                final availableOwned = (totalModelsInCollection - previouslyClaimed.claimedOwned).clamp(0, entry.modelsCount);
+                final availablePainted = (totalPaintedInCollection - previouslyClaimed.claimedPainted).clamp(0, availableOwned);
+
+                claimedByUnitKey[unitKey] = (
+                  claimedOwned: previouslyClaimed.claimedOwned + entry.modelsCount,
+                  claimedPainted: previouslyClaimed.claimedPainted + availablePainted,
+                );
+
+                final isFullyReady = availablePainted >= entry.modelsCount;
+                final isPartiallyPainted = !isFullyReady && availablePainted > 0;
+                final isAssembledOnly = !isFullyReady && availableOwned >= entry.modelsCount;
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
@@ -981,6 +1055,36 @@ class ArmyListBuilderScreen extends ConsumerWidget {
                                     label: 'MFM TIER',
                                     value: entry.requisitionTierLabel!,
                                     accentColor: OmnispexColors.purple,
+                                  ),
+                                if (isFullyReady)
+                                  StatBadge(
+                                    label: 'COLLECTION',
+                                    value: 'READY (${entry.modelsCount}/${entry.modelsCount})',
+                                    accentColor: OmnispexColors.greenKill,
+                                  )
+                                else if (isPartiallyPainted)
+                                  StatBadge(
+                                    label: 'COLLECTION',
+                                    value: '$availablePainted/${entry.modelsCount} PAINTED',
+                                    accentColor: OmnispexColors.yellowContest,
+                                  )
+                                else if (isAssembledOnly)
+                                  const StatBadge(
+                                    label: 'COLLECTION',
+                                    value: 'UNPAINTED',
+                                    accentColor: OmnispexColors.amber,
+                                  )
+                                else if (availableOwned > 0)
+                                  StatBadge(
+                                    label: 'COLLECTION',
+                                    value: '$availableOwned/${entry.modelsCount} OWNED',
+                                    accentColor: OmnispexColors.redIneffective,
+                                  )
+                                else
+                                  const StatBadge(
+                                    label: 'COLLECTION',
+                                    value: 'NOT OWNED',
+                                    accentColor: OmnispexColors.textMuted,
                                   ),
                               ],
                             ),
@@ -1113,8 +1217,39 @@ class ArmyListBuilderScreen extends ConsumerWidget {
                         const SizedBox(height: 8),
                         Row(
                           children: [
-                            if (!entry.isEpicHero &&
-                                availableEnhancements.isNotEmpty)
+                            if (entry.isEpicHero)
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: OmnispexColors.surfaceCard,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: OmnispexColors.border),
+                                  ),
+                                  child: Text(
+                                    'Epic Hero (Excluded from Enhancements)',
+                                    style: OmnispexTypography.bodyMuted.copyWith(fontSize: 11),
+                                  ),
+                                ),
+                              )
+                            else if (availableEnhancements.isEmpty)
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: OmnispexColors.surfaceCard,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: OmnispexColors.border),
+                                  ),
+                                  child: Text(
+                                    list.detachments.isEmpty
+                                        ? 'Select a Detachment in Setup to unlock Enhancements'
+                                        : 'No enhancements for this Detachment',
+                                    style: OmnispexTypography.bodyMuted.copyWith(fontSize: 11),
+                                  ),
+                                ),
+                              )
+                            else
                               Expanded(
                                 child: DropdownButtonFormField<String?>(
                                   initialValue: availableEnhancements.any((e) =>
@@ -1133,12 +1268,23 @@ class ArmyListBuilderScreen extends ConsumerWidget {
                                       child: Text('None'),
                                     ),
                                     ...availableEnhancements.map((enh) {
+                                      final isTakenByOther = list.units.any((u) =>
+                                          u.entryId != entry.entryId &&
+                                          u.enhancementId == enh.id);
                                       return DropdownMenuItem<String?>(
-                                        value: enh.id,
+                                        value: isTakenByOther ? null : enh.id,
+                                        enabled: !isTakenByOther,
                                         child: Text(
-                                          '${enh.name} (+${enh.points} pts)',
+                                          isTakenByOther
+                                              ? '${enh.name} (Already Taken)'
+                                              : '${enh.name} (+${enh.points} pts)',
                                           style: OmnispexTypography.monoData
-                                              .copyWith(fontSize: 11),
+                                              .copyWith(
+                                                fontSize: 11,
+                                                color: isTakenByOther
+                                                    ? OmnispexColors.textMuted
+                                                    : OmnispexColors.textPrimary,
+                                              ),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       );
@@ -1168,9 +1314,7 @@ class ArmyListBuilderScreen extends ConsumerWidget {
                                   },
                                 ),
                               ),
-                            if (!entry.isEpicHero &&
-                                availableEnhancements.isNotEmpty &&
-                                nonCharacterEntries.isNotEmpty)
+                            if (nonCharacterEntries.isNotEmpty)
                               const SizedBox(width: 8),
                             if (nonCharacterEntries.isNotEmpty)
                               Expanded(

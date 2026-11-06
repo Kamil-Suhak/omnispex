@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../bridge/omnispex_rust_bridge.dart';
 import '../../../theme/omnispex_colors.dart';
 import '../../../theme/omnispex_typography.dart';
 import '../../../widgets/distribution_chart.dart';
@@ -40,6 +41,11 @@ class _KtCombatScreenState extends State<KtCombatScreen> {
   bool _defenderInjured = false;
   int _attackerSupport = 0;
   int _defenderSupport = 0;
+
+  int _duelAttackerNormals = 2;
+  int _duelAttackerCrits = 1;
+  int _duelDefenderNormals = 1;
+  int _duelDefenderCrits = 0;
 
   KtShootingSimulationReportUi? _shootingReport;
   KtFightSimulationReportUi? _fightReport;
@@ -209,7 +215,8 @@ class _KtCombatScreenState extends State<KtCombatScreen> {
               Text('ATTACKING OPERATIVE', style: OmnispexTypography.label),
               const SizedBox(height: 8),
               DropdownButtonFormField<OperativeDatacardUi>(
-                initialValue: _attacker,
+                initialValue: _operatives.where((op) => op.id == _attacker?.id).firstOrNull ??
+                    (_operatives.isNotEmpty ? _operatives.first : null),
                 isExpanded: true,
                 items: _operatives
                     .map(
@@ -235,9 +242,10 @@ class _KtCombatScreenState extends State<KtCombatScreen> {
               Text('WEAPON PROFILE', style: OmnispexTypography.label),
               const SizedBox(height: 8),
               DropdownButtonFormField<KtWeaponProfileUi>(
-                initialValue: availableAttackerWeapons.contains(_selectedWeapon)
-                    ? _selectedWeapon
-                    : (availableAttackerWeapons.isNotEmpty
+                initialValue: availableAttackerWeapons
+                        .where((w) => w.name == _selectedWeapon?.name)
+                        .firstOrNull ??
+                    (availableAttackerWeapons.isNotEmpty
                         ? availableAttackerWeapons.first
                         : null),
                 isExpanded: true,
@@ -293,7 +301,8 @@ class _KtCombatScreenState extends State<KtCombatScreen> {
               Text('TARGET OPERATIVE', style: OmnispexTypography.label),
               const SizedBox(height: 8),
               DropdownButtonFormField<OperativeDatacardUi>(
-                initialValue: _defender,
+                initialValue: _operatives.where((op) => op.id == _defender?.id).firstOrNull ??
+                    (_operatives.length > 1 ? _operatives[1] : (_operatives.isNotEmpty ? _operatives.first : null)),
                 isExpanded: true,
                 items: _operatives
                     .map(
@@ -320,9 +329,10 @@ class _KtCombatScreenState extends State<KtCombatScreen> {
                 Text('DEFENDER MELEE WEAPON', style: OmnispexTypography.label),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<KtWeaponProfileUi>(
-                  initialValue: availableDefenderMelee.contains(_defenderMeleeWeapon)
-                      ? _defenderMeleeWeapon
-                      : availableDefenderMelee.first,
+                  initialValue: availableDefenderMelee
+                          .where((w) => w.name == _defenderMeleeWeapon?.name)
+                          .firstOrNull ??
+                      availableDefenderMelee.first,
                   isExpanded: true,
                   items: availableDefenderMelee
                       .map(
@@ -654,6 +664,230 @@ class _KtCombatScreenState extends State<KtCombatScreen> {
           title: 'DAMAGE INFLICTED ON DEFENDER (MINIMAX STRIKE / PARRY)',
           distribution: report.damageToDefenderDistribution,
           highlightThreshold: _defender?.wounds ?? 8,
+        ),
+        const SizedBox(height: 16),
+        _buildInteractiveMeleeDuelWidget(),
+      ],
+    );
+  }
+
+  Widget _buildInteractiveMeleeDuelWidget() {
+    if (_attacker == null || _defender == null || _selectedWeapon == null) {
+      return const SizedBox.shrink();
+    }
+
+    final defWeapon = _defenderMeleeWeapon ?? _selectedWeapon!;
+
+    final duelRes = OmnispexRustBridge.ktResolveDuel(
+      aCrits: _duelAttackerCrits,
+      aNormals: _duelAttackerNormals,
+      aWounds: _attacker!.wounds,
+      aNormDmg: _selectedWeapon!.normalDamage,
+      aCritDmg: _selectedWeapon!.criticalDamage,
+      dCrits: _duelDefenderCrits,
+      dNormals: _duelDefenderNormals,
+      dWounds: _defender!.wounds,
+      dNormDmg: defWeapon.normalDamage,
+      dCritDmg: defWeapon.criticalDamage,
+    );
+
+    final finalAW = (duelRes['final_attacker_wounds'] as num?)?.toInt() ?? 0;
+    final finalDW = (duelRes['final_defender_wounds'] as num?)?.toInt() ?? 0;
+    final attKilled = duelRes['attacker_killed'] == true;
+    final defKilled = duelRes['defender_killed'] == true;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: OmnispexColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: OmnispexColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('LIVE STRIKE / PARRY MELEE DUEL SOLVER', style: OmnispexTypography.label),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: defKilled
+                      ? OmnispexColors.greenKill.withValues(alpha: 0.15)
+                      : (attKilled
+                          ? OmnispexColors.redIneffective.withValues(alpha: 0.15)
+                          : OmnispexColors.surfaceCard),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: defKilled
+                        ? OmnispexColors.greenKill
+                        : (attKilled
+                            ? OmnispexColors.redIneffective
+                            : OmnispexColors.border),
+                  ),
+                ),
+                child: Text(
+                  defKilled
+                      ? 'DEFENDER INCAPACITATED'
+                      : (attKilled
+                          ? 'ATTACKER INCAPACITATED'
+                          : 'MUTUAL SURVIVAL'),
+                  style: OmnispexTypography.monoData.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: defKilled
+                        ? OmnispexColors.greenKill
+                        : (attKilled
+                            ? OmnispexColors.redIneffective
+                            : OmnispexColors.textPrimary),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: OmnispexColors.surfaceCard,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _attacker!.name,
+                        style: OmnispexTypography.body.copyWith(
+                          color: OmnispexColors.amber,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 8),
+                      _buildDuelDiceStepper(
+                        label: 'Normal Hits',
+                        count: _duelAttackerNormals,
+                        onChanged: (v) => setState(() => _duelAttackerNormals = v),
+                      ),
+                      const SizedBox(height: 6),
+                      _buildDuelDiceStepper(
+                        label: 'Critical Hits',
+                        count: _duelAttackerCrits,
+                        isCrit: true,
+                        onChanged: (v) => setState(() => _duelAttackerCrits = v),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Final Wounds: $finalAW / ${_attacker!.wounds}',
+                        style: OmnispexTypography.monoData.copyWith(
+                          fontSize: 12,
+                          color: finalAW > 0 ? OmnispexColors.textPrimary : OmnispexColors.redIneffective,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: OmnispexColors.surfaceCard,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _defender!.name,
+                        style: OmnispexTypography.body.copyWith(
+                          color: OmnispexColors.accent,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 8),
+                      _buildDuelDiceStepper(
+                        label: 'Normal Hits',
+                        count: _duelDefenderNormals,
+                        onChanged: (v) => setState(() => _duelDefenderNormals = v),
+                      ),
+                      const SizedBox(height: 6),
+                      _buildDuelDiceStepper(
+                        label: 'Critical Hits',
+                        count: _duelDefenderCrits,
+                        isCrit: true,
+                        onChanged: (v) => setState(() => _duelDefenderCrits = v),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Final Wounds: $finalDW / ${_defender!.wounds}',
+                        style: OmnispexTypography.monoData.copyWith(
+                          fontSize: 12,
+                          color: finalDW > 0 ? OmnispexColors.textPrimary : OmnispexColors.redIneffective,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDuelDiceStepper({
+    required String label,
+    required int count,
+    bool isCrit = false,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: OmnispexTypography.bodyMuted.copyWith(
+            fontSize: 11,
+            color: isCrit ? OmnispexColors.amber : OmnispexColors.textMuted,
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              style: IconButton.styleFrom(minimumSize: const Size(28, 28)),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.remove, size: 14),
+              onPressed: () => onChanged((count - 1).clamp(0, 10)),
+            ),
+            SizedBox(
+              width: 20,
+              child: Text(
+                '$count',
+                textAlign: TextAlign.center,
+                style: OmnispexTypography.monoData.copyWith(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+            IconButton(
+              style: IconButton.styleFrom(minimumSize: const Size(28, 28)),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.add, size: 14),
+              onPressed: () => onChanged((count + 1).clamp(0, 10)),
+            ),
+          ],
         ),
       ],
     );

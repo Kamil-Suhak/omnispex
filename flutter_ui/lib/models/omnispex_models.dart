@@ -66,10 +66,9 @@ enum BattleSizeUi {
       case BattleSizeUi.incursion:
         return 2;
       case BattleSizeUi.strikeForce:
-        return 4;
       case BattleSizeUi.onslaught:
       case BattleSizeUi.custom:
-        return 6;
+        return 3;
     }
   }
 
@@ -631,11 +630,17 @@ enum WishlistSortFieldUi {
 class WishlistItemUi {
   final String id;
   final String factionId;
+  final String factionSlug;
   final String factionName;
   final String unitId;
   final String unitName;
   final int quantityDesired;
   final int quantityOwned;
+  final int unbuilt;
+  final int assembled;
+  final int primed;
+  final int battleReady;
+  final int paradeReady;
   final int pointsPerUnit;
   final WishlistPriorityUi priority;
   final AcquisitionStateUi state;
@@ -645,11 +650,17 @@ class WishlistItemUi {
   const WishlistItemUi({
     required this.id,
     required this.factionId,
+    this.factionSlug = '',
     required this.factionName,
     required this.unitId,
     required this.unitName,
     this.quantityDesired = 1,
     this.quantityOwned = 0,
+    this.unbuilt = 0,
+    this.assembled = 0,
+    this.primed = 0,
+    this.battleReady = 0,
+    this.paradeReady = 0,
     this.pointsPerUnit = 100,
     this.priority = WishlistPriorityUi.medium,
     this.state = AcquisitionStateUi.wishlist,
@@ -660,15 +671,28 @@ class WishlistItemUi {
   int get totalPointsDesired => quantityDesired * pointsPerUnit;
   int get remainingToAcquire =>
       (quantityDesired - quantityOwned).clamp(0, 999);
+  int get totalHobbyModels =>
+      unbuilt + assembled + primed + battleReady + paradeReady;
+  int get totalPaintedModels => battleReady + paradeReady;
+  int get totalModelsOwned => totalHobbyModels;
+  int get totalModelsPainted => totalPaintedModels;
+  double get paintCompletionRatio =>
+      totalModelsOwned == 0 ? 0.0 : totalModelsPainted / totalModelsOwned;
 
   WishlistItemUi copyWith({
     String? id,
     String? factionId,
+    String? factionSlug,
     String? factionName,
     String? unitId,
     String? unitName,
     int? quantityDesired,
     int? quantityOwned,
+    int? unbuilt,
+    int? assembled,
+    int? primed,
+    int? battleReady,
+    int? paradeReady,
     int? pointsPerUnit,
     WishlistPriorityUi? priority,
     AcquisitionStateUi? state,
@@ -678,11 +702,17 @@ class WishlistItemUi {
     return WishlistItemUi(
       id: id ?? this.id,
       factionId: factionId ?? this.factionId,
+      factionSlug: factionSlug ?? this.factionSlug,
       factionName: factionName ?? this.factionName,
       unitId: unitId ?? this.unitId,
       unitName: unitName ?? this.unitName,
       quantityDesired: quantityDesired ?? this.quantityDesired,
       quantityOwned: quantityOwned ?? this.quantityOwned,
+      unbuilt: unbuilt ?? this.unbuilt,
+      assembled: assembled ?? this.assembled,
+      primed: primed ?? this.primed,
+      battleReady: battleReady ?? this.battleReady,
+      paradeReady: paradeReady ?? this.paradeReady,
       pointsPerUnit: pointsPerUnit ?? this.pointsPerUnit,
       priority: priority ?? this.priority,
       state: state ?? this.state,
@@ -695,11 +725,17 @@ class WishlistItemUi {
     return WishlistItemUi(
       id: json['id']?.toString() ?? '',
       factionId: json['faction_id']?.toString() ?? '',
+      factionSlug: json['faction_slug']?.toString() ?? '',
       factionName: json['faction_name']?.toString() ?? '',
       unitId: json['unit_id']?.toString() ?? '',
       unitName: json['unit_name']?.toString() ?? '',
       quantityDesired: (json['quantity_desired'] as num?)?.toInt() ?? 1,
       quantityOwned: (json['quantity_owned'] as num?)?.toInt() ?? 0,
+      unbuilt: (json['unbuilt'] as num?)?.toInt() ?? 0,
+      assembled: (json['assembled'] as num?)?.toInt() ?? 0,
+      primed: (json['primed'] as num?)?.toInt() ?? 0,
+      battleReady: (json['battle_ready'] as num?)?.toInt() ?? 0,
+      paradeReady: (json['parade_ready'] as num?)?.toInt() ?? 0,
       pointsPerUnit: (json['points_per_unit'] as num?)?.toInt() ?? 0,
       priority: WishlistPriorityUi.fromRustJson(json['priority']?.toString()),
       state: AcquisitionStateUi.fromRustJson(json['state']?.toString()),
@@ -712,11 +748,17 @@ class WishlistItemUi {
   Map<String, dynamic> toRustJson() => {
         'id': id,
         'faction_id': factionId,
+        'faction_slug': factionSlug,
         'faction_name': factionName,
         'unit_id': unitId,
         'unit_name': unitName,
         'quantity_desired': quantityDesired,
         'quantity_owned': quantityOwned,
+        'unbuilt': unbuilt,
+        'assembled': assembled,
+        'primed': primed,
+        'battle_ready': battleReady,
+        'parade_ready': paradeReady,
         'points_per_unit': pointsPerUnit,
         'priority': priority.toRustJson(),
         'state': state.toRustJson(),
@@ -1516,12 +1558,20 @@ class UserSettingsUi {
   final bool showExactStageMath;
   final String? preferredFactionId;
   final String playerName;
+  final bool ignoreLegends;
+  final bool ignoreCrucible;
+  final String themeMode;
+  final String rosterDensity;
 
   const UserSettingsUi({
     this.defaultIterations = 10000,
     this.showExactStageMath = true,
     this.preferredFactionId,
     this.playerName = '',
+    this.ignoreLegends = true,
+    this.ignoreCrucible = true,
+    this.themeMode = 'dark',
+    this.rosterDensity = 'compact',
   });
 
   UserSettingsUi copyWith({
@@ -1529,12 +1579,20 @@ class UserSettingsUi {
     bool? showExactStageMath,
     String? preferredFactionId,
     String? playerName,
+    bool? ignoreLegends,
+    bool? ignoreCrucible,
+    String? themeMode,
+    String? rosterDensity,
   }) {
     return UserSettingsUi(
       defaultIterations: defaultIterations ?? this.defaultIterations,
       showExactStageMath: showExactStageMath ?? this.showExactStageMath,
       preferredFactionId: preferredFactionId ?? this.preferredFactionId,
       playerName: playerName ?? this.playerName,
+      ignoreLegends: ignoreLegends ?? this.ignoreLegends,
+      ignoreCrucible: ignoreCrucible ?? this.ignoreCrucible,
+      themeMode: themeMode ?? this.themeMode,
+      rosterDensity: rosterDensity ?? this.rosterDensity,
     );
   }
 
@@ -1545,6 +1603,10 @@ class UserSettingsUi {
       showExactStageMath: json['show_exact_stage_math'] as bool? ?? true,
       preferredFactionId: json['preferred_faction_id']?.toString(),
       playerName: json['player_name']?.toString() ?? '',
+      ignoreLegends: json['ignore_legends'] as bool? ?? true,
+      ignoreCrucible: json['ignore_crucible'] as bool? ?? true,
+      themeMode: json['theme_mode']?.toString() ?? 'dark',
+      rosterDensity: json['roster_density']?.toString() ?? 'compact',
     );
   }
 
@@ -1553,6 +1615,10 @@ class UserSettingsUi {
         'show_exact_stage_math': showExactStageMath,
         'preferred_faction_id': preferredFactionId,
         'player_name': playerName,
+        'ignore_legends': ignoreLegends,
+        'ignore_crucible': ignoreCrucible,
+        'theme_mode': themeMode,
+        'roster_density': rosterDensity,
       };
 }
 
@@ -1621,4 +1687,155 @@ class PersonalDataStoreUi {
             savedCalculations.map((e) => e.toRustJson()).toList(),
         'settings': settings.toRustJson(),
       };
+}
+
+class MatchStateUi {
+  final int currentRound;
+  final bool isAttackerTurn;
+  final String attackerName;
+  final String defenderName;
+  final int attackerCp;
+  final int defenderCp;
+  final List<String> cpLog;
+  final List<int> attackerPrimaryRounds;
+  final List<int> defenderPrimaryRounds;
+  final int attackerSecondary1Score;
+  final int attackerSecondary2Score;
+  final int defenderSecondary1Score;
+  final int defenderSecondary2Score;
+  final bool attackerPainted;
+  final bool defenderPainted;
+
+  const MatchStateUi({
+    this.currentRound = 1,
+    this.isAttackerTurn = true,
+    this.attackerName = 'Attacker',
+    this.defenderName = 'Defender',
+    this.attackerCp = 1,
+    this.defenderCp = 1,
+    this.cpLog = const [],
+    this.attackerPrimaryRounds = const [0, 0, 0, 0, 0],
+    this.defenderPrimaryRounds = const [0, 0, 0, 0, 0],
+    this.attackerSecondary1Score = 0,
+    this.attackerSecondary2Score = 0,
+    this.defenderSecondary1Score = 0,
+    this.defenderSecondary2Score = 0,
+    this.attackerPainted = true,
+    this.defenderPainted = true,
+  });
+
+  int get attackerPrimaryTotal {
+    final raw = attackerPrimaryRounds.fold(0, (a, b) => a + b);
+    return raw.clamp(0, 50);
+  }
+
+  int get defenderPrimaryTotal {
+    final raw = defenderPrimaryRounds.fold(0, (a, b) => a + b);
+    return raw.clamp(0, 50);
+  }
+
+  int get attackerSecondaryTotal =>
+      (attackerSecondary1Score + attackerSecondary2Score).clamp(0, 40);
+
+  int get defenderSecondaryTotal =>
+      (defenderSecondary1Score + defenderSecondary2Score).clamp(0, 40);
+
+  int get attackerPaintBonus => attackerPainted ? 10 : 0;
+  int get defenderPaintBonus => defenderPainted ? 10 : 0;
+
+  int get attackerTotalScore =>
+      attackerPrimaryTotal + attackerSecondaryTotal + attackerPaintBonus;
+
+  int get defenderTotalScore =>
+      defenderPrimaryTotal + defenderSecondaryTotal + defenderPaintBonus;
+
+  MatchStateUi copyWith({
+    int? currentRound,
+    bool? isAttackerTurn,
+    String? attackerName,
+    String? defenderName,
+    int? attackerCp,
+    int? defenderCp,
+    List<String>? cpLog,
+    List<int>? attackerPrimaryRounds,
+    List<int>? defenderPrimaryRounds,
+    int? attackerSecondary1Score,
+    int? attackerSecondary2Score,
+    int? defenderSecondary1Score,
+    int? defenderSecondary2Score,
+    bool? attackerPainted,
+    bool? defenderPainted,
+  }) {
+    return MatchStateUi(
+      currentRound: currentRound ?? this.currentRound,
+      isAttackerTurn: isAttackerTurn ?? this.isAttackerTurn,
+      attackerName: attackerName ?? this.attackerName,
+      defenderName: defenderName ?? this.defenderName,
+      attackerCp: attackerCp ?? this.attackerCp,
+      defenderCp: defenderCp ?? this.defenderCp,
+      cpLog: cpLog ?? this.cpLog,
+      attackerPrimaryRounds:
+          attackerPrimaryRounds ?? this.attackerPrimaryRounds,
+      defenderPrimaryRounds:
+          defenderPrimaryRounds ?? this.defenderPrimaryRounds,
+      attackerSecondary1Score:
+          attackerSecondary1Score ?? this.attackerSecondary1Score,
+      attackerSecondary2Score:
+          attackerSecondary2Score ?? this.attackerSecondary2Score,
+      defenderSecondary1Score:
+          defenderSecondary1Score ?? this.defenderSecondary1Score,
+      defenderSecondary2Score:
+          defenderSecondary2Score ?? this.defenderSecondary2Score,
+      attackerPainted: attackerPainted ?? this.attackerPainted,
+      defenderPainted: defenderPainted ?? this.defenderPainted,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'current_round': currentRound,
+        'is_attacker_turn': isAttackerTurn,
+        'attacker_name': attackerName,
+        'defender_name': defenderName,
+        'attacker_cp': attackerCp,
+        'defender_cp': defenderCp,
+        'cp_log': cpLog,
+        'attacker_primary_rounds': attackerPrimaryRounds,
+        'defender_primary_rounds': defenderPrimaryRounds,
+        'attacker_secondary_1': attackerSecondary1Score,
+        'attacker_secondary_2': attackerSecondary2Score,
+        'defender_secondary_1': defenderSecondary1Score,
+        'defender_secondary_2': defenderSecondary2Score,
+        'attacker_painted': attackerPainted,
+        'defender_painted': defenderPainted,
+      };
+
+  factory MatchStateUi.fromJson(Map<String, dynamic> json) {
+    return MatchStateUi(
+      currentRound: (json['current_round'] as num?)?.toInt() ?? 1,
+      isAttackerTurn: json['is_attacker_turn'] as bool? ?? true,
+      attackerName: json['attacker_name']?.toString() ?? 'Attacker',
+      defenderName: json['defender_name']?.toString() ?? 'Defender',
+      attackerCp: (json['attacker_cp'] as num?)?.toInt() ?? 1,
+      defenderCp: (json['defender_cp'] as num?)?.toInt() ?? 1,
+      cpLog: (json['cp_log'] as List? ?? []).map((e) => e.toString()).toList(),
+      attackerPrimaryRounds:
+          (json['attacker_primary_rounds'] as List? ?? [0, 0, 0, 0, 0])
+              .map((e) => (e as num).toInt())
+              .toList(),
+      defenderPrimaryRounds:
+          (json['defender_primary_rounds'] as List? ?? [0, 0, 0, 0, 0])
+              .map((e) => (e as num).toInt())
+              .toList(),
+      attackerSecondary1Score:
+          (json['attacker_secondary_1'] as num?)?.toInt() ?? 0,
+      attackerSecondary2Score:
+          (json['attacker_secondary_2'] as num?)?.toInt() ?? 0,
+      defenderSecondary1Score:
+          (json['defender_secondary_1'] as num?)?.toInt() ?? 0,
+      defenderSecondary2Score:
+          (json['defender_secondary_2'] as num?)?.toInt() ?? 0,
+      attackerPainted: json['attacker_painted'] as bool? ?? true,
+      defenderPainted: json['defender_painted'] as bool? ?? true,
+    );
+  }
 }

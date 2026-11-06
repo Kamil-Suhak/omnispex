@@ -65,6 +65,12 @@ pub struct DetachmentData {
     pub name: String,
     pub dp_cost: u32,
     #[serde(default)]
+    pub is_legends: bool,
+    #[serde(default)]
+    pub is_crucible: bool,
+    #[serde(default)]
+    pub is_unverified_cost: bool,
+    #[serde(default)]
     pub force_dispositions: Vec<String>,
     #[serde(default)]
     pub unique_tag: Option<String>,
@@ -134,6 +140,8 @@ pub struct DatasheetUnit {
     pub group_title: Option<String>,
     #[serde(default)]
     pub is_legends: bool,
+    #[serde(default)]
+    pub is_crucible: bool,
     pub points_cost: Option<u32>,
     pub profile: UnitProfile,
     #[serde(default)]

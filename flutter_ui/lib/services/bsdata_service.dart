@@ -255,6 +255,23 @@ class BsDataService {
     return parsed;
   }
 
+  static List<Map<String, dynamic>> getUnitSummaries({
+    required String factionId,
+    bool includeLegends = false,
+    bool includeCrucible = false,
+  }) {
+    if (OmnispexRustBridge.isReady) {
+      try {
+        return OmnispexRustBridge.wh40kGetUnitSummaries(
+          factionId: factionId,
+          includeLegends: includeLegends,
+          includeCrucible: includeCrucible,
+        );
+      } catch (_) {}
+    }
+    return const [];
+  }
+
   static BsDataFaction? findFaction(String idOrName) {
     final clean = idOrName.trim();
     if (clean.isEmpty || clean == 'All Factions') return null;

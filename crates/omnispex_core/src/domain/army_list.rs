@@ -34,9 +34,9 @@ impl BattleSize {
     pub fn enhancement_limit(&self) -> usize {
         match self {
             BattleSize::Incursion => 2,
-            BattleSize::StrikeForce => 4,
-            BattleSize::Onslaught => 6,
-            BattleSize::Custom => 6,
+            BattleSize::StrikeForce => 3,
+            BattleSize::Onslaught => 3,
+            BattleSize::Custom => 3,
         }
     }
 
