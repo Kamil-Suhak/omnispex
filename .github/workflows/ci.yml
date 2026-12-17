@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify:
+    name: Verification (Rust, Flutter & Worker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Rust Workspace Unit & Integration Tests
+        run: cargo test --workspace
+
+      - name: Flutter Static Analysis & Tests
+        run: |
+          cd flutter_ui
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Cloudflare Worker Tests
+        run: |
+          cd services/cloud-worker
+          npm install
+          npm test
