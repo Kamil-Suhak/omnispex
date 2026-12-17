@@ -28,6 +28,8 @@ wrangler.toml.local
 *.key
 *.jks
 *.keystore
+*signing-key*
+key.properties
 services/cloud-worker/.wrangler/
 services/cloud-worker/node_modules/
 services/cloud-worker/dist/
